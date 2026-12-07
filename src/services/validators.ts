@@ -1,21 +1,36 @@
 /**
  * Validador de Esquemas em Tempo de Execução — GECOR/COADM
- * Valida a conformidade dos dados carregados contra o contrato em docs/contrato-de-dados.md
+ * Valida as respostas da API contra o contrato em docs/contrato-de-dados.md.
+ * `null` é aceito apenas onde o contrato prevê informação indisponível.
  */
 
 import {
-  ProcessoResgate,
-  ConsolidacaoMensal,
+  AuxilioFuneralDados,
   AuxilioFuneralItem,
+  CoberturaResgate,
+  CompetenciaDisponivel,
+  ConsolidacaoMensal,
+  Diagnostico,
+  IndicadoresVisaoGeral,
+  ModuloPortal,
+  ProcessoResgate,
+  RubricaId,
+  SinistroDistribuicao,
+  SinistroMensal,
   SinistrosDados,
-  ValorApropriadoRubrica,
   StatusProcesso,
   TipoSeguro,
+  ValorApropriadoRubrica,
 } from '../types/domain';
 
 const STATUS_VALIDOS: StatusProcesso[] = ['em_analise', 'a_pagar', 'pago', 'indeferido'];
-const TIPOS_VALIDOS: TipoSeguro[] = ['Prestamista', 'FQM', 'Sem cobertura'];
-const RUBRICAS_VALIDAS = ['cotas', 'dap', 'rdc', 'sobras', 'rendimentos'];
+const COBERTURAS_RESGATE: CoberturaResgate[] = ['Prestamista', 'FQM', 'indeterminada', 'nao_identificada'];
+const TIPOS_SEGURO: TipoSeguro[] = ['Prestamista', 'FQM', 'Sem cobertura'];
+const RUBRICAS_VALIDAS: RubricaId[] = ['cotas', 'dap', 'rdc', 'sobras', 'rendimentos'];
+const MODULOS: ModuloPortal[] = ['visao-geral', 'resgates', 'consolidacao', 'auxilio-funeral', 'sinistros', 'valores-apropriados'];
+
+const RE_DATA = /^\d{4}-\d{2}-\d{2}$/;
+const RE_COMPETENCIA = /^\d{4}-\d{2}$/;
 
 export class ContratoDadosError extends Error {
   constructor(message: string) {
@@ -24,327 +39,257 @@ export class ContratoDadosError extends Error {
   }
 }
 
-/**
- * Valida a lista de processos de resgate
- */
+type Registro = Record<string, unknown>;
+
+function objeto(valor: unknown, contexto: string): Registro {
+  if (typeof valor !== 'object' || valor === null || Array.isArray(valor)) {
+    throw new ContratoDadosError(`${contexto} deve ser um objeto`);
+  }
+  return valor as Registro;
+}
+
+function lista(valor: unknown, contexto: string): unknown[] {
+  if (!Array.isArray(valor)) throw new ContratoDadosError(`${contexto} deve ser uma lista (array)`);
+  return valor;
+}
+
+function texto(o: Registro, campo: string, ctx: string, padrao?: RegExp): string {
+  const v = o[campo];
+  if (typeof v !== 'string' || !v || (padrao && !padrao.test(v))) {
+    throw new ContratoDadosError(`${ctx}: '${campo}' inválido`);
+  }
+  return v;
+}
+
+function textoOuNulo(o: Registro, campo: string, ctx: string, padrao?: RegExp): string | null {
+  return o[campo] === null ? null : texto(o, campo, ctx, padrao);
+}
+
+function numero(o: Registro, campo: string, ctx: string, minimo = 0): number {
+  const v = o[campo];
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < minimo) {
+    throw new ContratoDadosError(`${ctx}: '${campo}' deve ser número >= ${minimo}`);
+  }
+  return v;
+}
+
+function numeroOuNulo(o: Registro, campo: string, ctx: string, minimo: number | null = 0): number | null {
+  if (o[campo] === null) return null;
+  return minimo === null ? numero(o, campo, ctx, -Infinity) : numero(o, campo, ctx, minimo);
+}
+
+function enumerado<T extends string>(o: Registro, campo: string, ctx: string, valores: readonly T[]): T {
+  const v = o[campo];
+  if (!valores.includes(v as T)) throw new ContratoDadosError(`${ctx}: '${campo}' inválido (${String(v)})`);
+  return v as T;
+}
+
 export function validateResgates(data: unknown): ProcessoResgate[] {
-  if (!Array.isArray(data)) {
-    throw new ContratoDadosError('resgates.json deve ser uma lista (array)');
-  }
-
-  return data.map((item, index) => {
-    if (typeof item !== 'object' || item === null) {
-      throw new ContratoDadosError(`Item ${index} em resgates não é um objeto`);
+  return lista(data, 'resgates').map((item, i) => {
+    const ctx = `resgates[${i}]`;
+    const o = objeto(item, ctx);
+    const numeroProcesso = texto(o, 'numeroProcesso', ctx);
+    if (!numeroProcesso.startsWith('#')) {
+      throw new ContratoDadosError(`${ctx}: 'numeroProcesso' deve iniciar com '#'`);
     }
-
-    const {
-      id,
-      numeroProcesso,
-      status,
-      tipo,
-      dataEntrada,
-      dataDocumentacaoCompleta,
-      quantidadeHerdeiros,
-      valorTotal,
-      valorApropriado,
-      valorNaoApropriado,
-      competencia,
-    } = item as Record<string, unknown>;
-
-    if (typeof id !== 'string' || !id) {
-      throw new ContratoDadosError(`Item ${index}: 'id' deve ser string não vazia`);
-    }
-    if (typeof numeroProcesso !== 'string' || !numeroProcesso.startsWith('#')) {
-      throw new ContratoDadosError(`Item ${index}: 'numeroProcesso' deve iniciar com '#' (ex: '#1042')`);
-    }
-    if (!STATUS_VALIDOS.includes(status as StatusProcesso)) {
-      throw new ContratoDadosError(`Item ${index}: 'status' inválido (${status})`);
-    }
-    if (!TIPOS_VALIDOS.includes(tipo as TipoSeguro)) {
-      throw new ContratoDadosError(`Item ${index}: 'tipo' inválido (${tipo})`);
-    }
-    if (typeof dataEntrada !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dataEntrada)) {
-      throw new ContratoDadosError(`Item ${index}: 'dataEntrada' deve estar no formato YYYY-MM-DD`);
-    }
-    if (typeof dataDocumentacaoCompleta !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dataDocumentacaoCompleta)) {
-      throw new ContratoDadosError(`Item ${index}: 'dataDocumentacaoCompleta' deve estar no formato YYYY-MM-DD`);
-    }
-    if (typeof quantidadeHerdeiros !== 'number' || quantidadeHerdeiros < 1) {
-      throw new ContratoDadosError(`Item ${index}: 'quantidadeHerdeiros' deve ser número >= 1`);
-    }
-    if (typeof valorTotal !== 'number' || valorTotal < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorTotal' deve ser número >= 0`);
-    }
-    if (typeof valorApropriado !== 'number' || valorApropriado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorApropriado' deve ser número >= 0`);
-    }
-    if (typeof valorNaoApropriado !== 'number' || valorNaoApropriado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorNaoApropriado' deve ser número >= 0`);
-    }
-
-    // Regra homologada: a competência é derivada da data da documentação completa (YYYY-MM)
-    const competenciaDerivada = dataDocumentacaoCompleta.substring(0, 7);
-    const competenciaFinal = typeof competencia === 'string' && competencia ? competencia : competenciaDerivada;
-
+    const dataDocumentacaoCompleta = textoOuNulo(o, 'dataDocumentacaoCompleta', ctx, RE_DATA);
+    const quantidadeHerdeiros = numeroOuNulo(o, 'quantidadeHerdeiros', ctx);
+    const alertas = lista(o.alertas, `${ctx}.alertas`).map((a) => {
+      if (typeof a !== 'string') throw new ContratoDadosError(`${ctx}: 'alertas' deve conter apenas textos`);
+      return a;
+    });
     return {
-      id,
+      id: texto(o, 'id', ctx),
       numeroProcesso,
-      status: status as StatusProcesso,
-      tipo: tipo as TipoSeguro,
-      dataEntrada,
+      status: enumerado(o, 'status', ctx, STATUS_VALIDOS),
+      tipo: enumerado(o, 'tipo', ctx, COBERTURAS_RESGATE),
+      dataEntrada: textoOuNulo(o, 'dataEntrada', ctx, RE_DATA),
       dataDocumentacaoCompleta,
+      dataPagamento: textoOuNulo(o, 'dataPagamento', ctx, RE_DATA),
       quantidadeHerdeiros,
-      valorTotal,
-      valorApropriado,
-      valorNaoApropriado,
-      competencia: competenciaFinal,
+      valorTotal: numeroOuNulo(o, 'valorTotal', ctx),
+      valorApropriado: numeroOuNulo(o, 'valorApropriado', ctx),
+      valorNaoApropriado: numeroOuNulo(o, 'valorNaoApropriado', ctx),
+      // Regra homologada: competência derivada da data da documentação completa.
+      competencia: dataDocumentacaoCompleta ? dataDocumentacaoCompleta.substring(0, 7) : null,
+      alertas,
     };
   });
 }
 
-/**
- * Valida os dados de consolidação mensal
- */
 export function validateConsolidacao(data: unknown): ConsolidacaoMensal[] {
-  if (!Array.isArray(data)) {
-    throw new ContratoDadosError('consolidacao.json deve ser uma lista (array)');
-  }
-
-  return data.map((item, index) => {
-    if (typeof item !== 'object' || item === null) {
-      throw new ContratoDadosError(`Item ${index} em consolidacao não é um objeto`);
-    }
-
-    const {
-      competencia,
-      mesRotulo,
-      quantidadeResgates,
-      quantidadeHerdeiros,
-      valorApropriado,
-      valorNaoApropriado,
-      valorTotal,
-    } = item as Record<string, unknown>;
-
-    if (typeof competencia !== 'string' || !/^\d{4}-\d{2}$/.test(competencia)) {
-      throw new ContratoDadosError(`Item ${index}: 'competencia' deve estar no formato YYYY-MM`);
-    }
-    if (typeof mesRotulo !== 'string' || !mesRotulo) {
-      throw new ContratoDadosError(`Item ${index}: 'mesRotulo' deve ser string não vazia`);
-    }
-    if (typeof quantidadeResgates !== 'number' || quantidadeResgates < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'quantidadeResgates' deve ser número >= 0`);
-    }
-    if (typeof quantidadeHerdeiros !== 'number' || quantidadeHerdeiros < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'quantidadeHerdeiros' deve ser número >= 0`);
-    }
-    if (typeof valorApropriado !== 'number' || valorApropriado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorApropriado' deve ser número >= 0`);
-    }
-    if (typeof valorNaoApropriado !== 'number' || valorNaoApropriado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorNaoApropriado' deve ser número >= 0`);
-    }
-    if (typeof valorTotal !== 'number' || valorTotal < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorTotal' deve ser número >= 0`);
-    }
-
+  return lista(data, 'consolidacao').map((item, i) => {
+    const ctx = `consolidacao[${i}]`;
+    const o = objeto(item, ctx);
+    const inc = objeto(o.registrosIncompletos, `${ctx}.registrosIncompletos`);
     return {
-      competencia,
-      mesRotulo,
-      quantidadeResgates,
-      quantidadeHerdeiros,
-      valorApropriado,
-      valorNaoApropriado,
-      valorTotal,
+      competencia: texto(o, 'competencia', ctx, RE_COMPETENCIA),
+      mesRotulo: texto(o, 'mesRotulo', ctx),
+      quantidadeResgates: numero(o, 'quantidadeResgates', ctx),
+      quantidadeHerdeiros: numero(o, 'quantidadeHerdeiros', ctx),
+      valorApropriado: numero(o, 'valorApropriado', ctx),
+      valorNaoApropriado: numero(o, 'valorNaoApropriado', ctx),
+      valorTotal: numero(o, 'valorTotal', ctx),
+      registrosIncompletos: {
+        quantidadeHerdeiros: numero(inc, 'quantidadeHerdeiros', ctx),
+        valorApropriado: numero(inc, 'valorApropriado', ctx),
+        valorNaoApropriado: numero(inc, 'valorNaoApropriado', ctx),
+        valorTotal: numero(inc, 'valorTotal', ctx),
+      },
     };
   });
 }
 
-/**
- * Valida a execução orçamentária do Auxílio Funeral
- */
-export function validateAuxilioFuneral(data: unknown): AuxilioFuneralItem[] {
-  if (!Array.isArray(data)) {
-    throw new ContratoDadosError('auxilio-funeral.json deve ser uma lista (array)');
-  }
-
-  return data.map((item, index) => {
-    if (typeof item !== 'object' || item === null) {
-      throw new ContratoDadosError(`Item ${index} em auxilio-funeral não é um objeto`);
-    }
-
-    const {
-      competencia,
-      mesRotulo,
-      orcado,
-      realizado,
-      saldo,
-      percentualUtilizado,
-      quantidadeBeneficios,
-    } = item as Record<string, unknown>;
-
-    if (typeof competencia !== 'string' || !/^\d{4}-\d{2}$/.test(competencia)) {
-      throw new ContratoDadosError(`Item ${index}: 'competencia' deve estar no formato YYYY-MM`);
-    }
-    if (typeof mesRotulo !== 'string' || !mesRotulo) {
-      throw new ContratoDadosError(`Item ${index}: 'mesRotulo' deve ser string não vazia`);
-    }
-    if (typeof orcado !== 'number' || orcado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'orcado' deve ser número >= 0`);
-    }
-    if (typeof realizado !== 'number' || realizado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'realizado' deve ser número >= 0`);
-    }
-    if (typeof saldo !== 'number') {
-      throw new ContratoDadosError(`Item ${index}: 'saldo' deve ser número`);
-    }
-    if (typeof percentualUtilizado !== 'number') {
-      throw new ContratoDadosError(`Item ${index}: 'percentualUtilizado' deve ser número`);
-    }
-    if (typeof quantidadeBeneficios !== 'number' || quantidadeBeneficios < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'quantidadeBeneficios' deve ser número >= 0`);
-    }
-
+export function validateAuxilioFuneral(data: unknown): AuxilioFuneralDados {
+  const o = objeto(data, 'auxilio-funeral');
+  const mensal: AuxilioFuneralItem[] = lista(o.mensal, 'auxilio-funeral.mensal').map((item, i) => {
+    const ctx = `auxilio-funeral.mensal[${i}]`;
+    const m = objeto(item, ctx);
     return {
-      competencia,
-      mesRotulo,
-      orcado,
-      realizado,
-      saldo,
-      percentualUtilizado,
-      quantidadeBeneficios,
+      competencia: texto(m, 'competencia', ctx, RE_COMPETENCIA),
+      mesRotulo: texto(m, 'mesRotulo', ctx),
+      orcado: numeroOuNulo(m, 'orcado', ctx),
+      realizado: numeroOuNulo(m, 'realizado', ctx),
+      saldo: numeroOuNulo(m, 'saldo', ctx, null),
+      percentualUtilizado: numeroOuNulo(m, 'percentualUtilizado', ctx),
+      quantidadeBeneficios: numeroOuNulo(m, 'quantidadeBeneficios', ctx),
     };
   });
-}
-
-/**
- * Valida a estrutura de dados de Sinistros
- */
-export function validateSinistros(data: unknown): SinistrosDados {
-  if (typeof data !== 'object' || data === null) {
-    throw new ContratoDadosError('sinistros.json deve ser um objeto contendo mensal e distribuicaoTipo');
-  }
-
-  const { mensal, distribuicaoTipo } = data as Record<string, unknown>;
-
-  if (!Array.isArray(mensal)) {
-    throw new ContratoDadosError("sinistros.json: campo 'mensal' deve ser uma lista");
-  }
-  if (!Array.isArray(distribuicaoTipo)) {
-    throw new ContratoDadosError("sinistros.json: campo 'distribuicaoTipo' deve ser uma lista");
-  }
-
-  const mensalValidado = mensal.map((item, index) => {
-    const {
-      competencia,
-      mesRotulo,
-      avisadosQtd,
-      avisadosValor,
-      pagosQtd,
-      pagosValor,
-      taxaLiquidacaoQtd,
-      taxaLiquidacaoValor,
-    } = item as Record<string, unknown>;
-
-    if (typeof competencia !== 'string' || !/^\d{4}-\d{2}$/.test(competencia)) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'competencia' inválida`);
-    }
-    if (typeof mesRotulo !== 'string' || !mesRotulo) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'mesRotulo' inválido`);
-    }
-    if (typeof avisadosQtd !== 'number' || avisadosQtd < 0) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'avisadosQtd' inválido`);
-    }
-    if (typeof avisadosValor !== 'number' || avisadosValor < 0) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'avisadosValor' inválido`);
-    }
-    if (typeof pagosQtd !== 'number' || pagosQtd < 0) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'pagosQtd' inválido`);
-    }
-    if (typeof pagosValor !== 'number' || pagosValor < 0) {
-      throw new ContratoDadosError(`sinistros mensal[${index}]: 'pagosValor' inválido`);
-    }
-
-    return {
-      competencia,
-      mesRotulo,
-      avisadosQtd,
-      avisadosValor,
-      pagosQtd,
-      pagosValor,
-      taxaLiquidacaoQtd: typeof taxaLiquidacaoQtd === 'number' ? taxaLiquidacaoQtd : (pagosQtd / (avisadosQtd || 1)) * 100,
-      taxaLiquidacaoValor: typeof taxaLiquidacaoValor === 'number' ? taxaLiquidacaoValor : (pagosValor / (avisadosValor || 1)) * 100,
-    };
-  });
-
-  const distribuicaoValidada = distribuicaoTipo.map((item, index) => {
-    const { tipo, quantidade, valor, percentual } = item as Record<string, unknown>;
-
-    if (!TIPOS_VALIDOS.includes(tipo as TipoSeguro)) {
-      throw new ContratoDadosError(`sinistros distribuicaoTipo[${index}]: tipo inválido (${tipo})`);
-    }
-    if (typeof quantidade !== 'number' || quantidade < 0) {
-      throw new ContratoDadosError(`sinistros distribuicaoTipo[${index}]: quantidade inválida`);
-    }
-    if (typeof valor !== 'number' || valor < 0) {
-      throw new ContratoDadosError(`sinistros distribuicaoTipo[${index}]: valor inválido`);
-    }
-    if (typeof percentual !== 'number') {
-      throw new ContratoDadosError(`sinistros distribuicaoTipo[${index}]: percentual inválido`);
-    }
-
-    return {
-      tipo: tipo as TipoSeguro,
-      quantidade,
-      valor,
-      percentual,
-    };
-  });
-
+  const ctx = 'auxilio-funeral.totais';
+  const t = objeto(o.totais, ctx);
   return {
-    mensal: mensalValidado,
-    distribuicaoTipo: distribuicaoValidada,
+    mensal,
+    totais: {
+      orcado: numeroOuNulo(t, 'orcado', ctx),
+      realizado: numeroOuNulo(t, 'realizado', ctx),
+      saldo: numeroOuNulo(t, 'saldo', ctx, null),
+      percentualUtilizado: numeroOuNulo(t, 'percentualUtilizado', ctx),
+      quantidadeBeneficios: numeroOuNulo(t, 'quantidadeBeneficios', ctx),
+      pagosSemValor: numeroOuNulo(t, 'pagosSemValor', ctx),
+    },
   };
 }
 
-/**
- * Valida a lista de valores apropriados por rubrica
- */
-export function validateValoresApropriados(data: unknown): ValorApropriadoRubrica[] {
-  if (!Array.isArray(data)) {
-    throw new ContratoDadosError('valores-apropriados.json deve ser uma lista (array)');
-  }
-
-  return data.map((item, index) => {
-    if (typeof item !== 'object' || item === null) {
-      throw new ContratoDadosError(`Item ${index} em valores-apropriados não é um objeto`);
-    }
-
-    const { rubricaId, rubricaNome, valorResgatado, valorRestante, valorTotal, percentualResgatado } =
-      item as Record<string, unknown>;
-
-    if (typeof rubricaId !== 'string' || !RUBRICAS_VALIDAS.includes(rubricaId)) {
-      throw new ContratoDadosError(`Item ${index}: 'rubricaId' inválido (${rubricaId})`);
-    }
-    if (typeof rubricaNome !== 'string' || !rubricaNome) {
-      throw new ContratoDadosError(`Item ${index}: 'rubricaNome' deve ser string não vazia`);
-    }
-    if (typeof valorResgatado !== 'number' || valorResgatado < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorResgatado' deve ser número >= 0`);
-    }
-    if (typeof valorRestante !== 'number' || valorRestante < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorRestante' deve ser número >= 0`);
-    }
-    if (typeof valorTotal !== 'number' || valorTotal < 0) {
-      throw new ContratoDadosError(`Item ${index}: 'valorTotal' deve ser número >= 0`);
-    }
-
+export function validateSinistros(data: unknown): SinistrosDados {
+  const o = objeto(data, 'sinistros');
+  const mensal: SinistroMensal[] = lista(o.mensal, 'sinistros.mensal').map((item, i) => {
+    const ctx = `sinistros.mensal[${i}]`;
+    const m = objeto(item, ctx);
     return {
-      rubricaId,
-      rubricaNome,
-      valorResgatado,
-      valorRestante,
-      valorTotal,
-      percentualResgatado: typeof percentualResgatado === 'number' ? percentualResgatado : (valorResgatado / (valorTotal || 1)) * 100,
+      competencia: texto(m, 'competencia', ctx, RE_COMPETENCIA),
+      mesRotulo: texto(m, 'mesRotulo', ctx),
+      avisadosQtd: numeroOuNulo(m, 'avisadosQtd', ctx),
+      avisadosValor: numeroOuNulo(m, 'avisadosValor', ctx),
+      pagosQtd: numeroOuNulo(m, 'pagosQtd', ctx),
+      pagosValor: numeroOuNulo(m, 'pagosValor', ctx),
+      taxaLiquidacaoQtd: numeroOuNulo(m, 'taxaLiquidacaoQtd', ctx),
+      taxaLiquidacaoValor: numeroOuNulo(m, 'taxaLiquidacaoValor', ctx),
     };
   });
+  const distribuicaoTipo: SinistroDistribuicao[] = lista(o.distribuicaoTipo, 'sinistros.distribuicaoTipo').map((item, i) => {
+    const ctx = `sinistros.distribuicaoTipo[${i}]`;
+    const d = objeto(item, ctx);
+    return {
+      tipo: enumerado(d, 'tipo', ctx, TIPOS_SEGURO),
+      quantidade: numero(d, 'quantidade', ctx),
+      valor: numero(d, 'valor', ctx),
+      percentual: numero(d, 'percentual', ctx),
+    };
+  });
+  const ctx = 'sinistros.totais';
+  const t = objeto(o.totais, ctx);
+  const campos = [
+    'avisadosQtd', 'avisadosValor', 'pagosQtd', 'pagosValor', 'pagosSemValor', 'taxaLiquidacaoQtd',
+    'taxaLiquidacaoValor', 'semCoberturaQtd', 'ressarcidosQtd', 'ressarcidosValor',
+  ] as const;
+  const totais = Object.fromEntries(campos.map((c) => [c, numeroOuNulo(t, c, ctx)])) as unknown as SinistrosDados['totais'];
+  return { mensal, distribuicaoTipo, totais };
+}
+
+export function validateValoresApropriados(data: unknown): ValorApropriadoRubrica[] {
+  return lista(data, 'valores-apropriados').map((item, i) => {
+    const ctx = `valores-apropriados[${i}]`;
+    const o = objeto(item, ctx);
+    return {
+      rubricaId: enumerado(o, 'rubricaId', ctx, RUBRICAS_VALIDAS),
+      rubricaNome: texto(o, 'rubricaNome', ctx),
+      valorResgatado: numeroOuNulo(o, 'valorResgatado', ctx),
+      valorRestante: numeroOuNulo(o, 'valorRestante', ctx),
+      valorTotal: numeroOuNulo(o, 'valorTotal', ctx),
+      percentualResgatado: numeroOuNulo(o, 'percentualResgatado', ctx),
+      registrosDesconsiderados: numero(o, 'registrosDesconsiderados', ctx),
+    };
+  });
+}
+
+export function validateIndicadoresVisaoGeral(data: unknown): IndicadoresVisaoGeral {
+  const ctx = 'visao-geral';
+  const o = objeto(data, ctx);
+  return {
+    totalResgatesPeriodo: numero(o, 'totalResgatesPeriodo', ctx),
+    valorTotalResgatado: numero(o, 'valorTotalResgatado', ctx),
+    resgatesPagosSemValor: numero(o, 'resgatesPagosSemValor', ctx),
+    orcamentoAuxilioTotal: numeroOuNulo(o, 'orcamentoAuxilioTotal', ctx),
+    realizadoAuxilioTotal: numeroOuNulo(o, 'realizadoAuxilioTotal', ctx),
+    percentualAuxilioFuneralUsado: numeroOuNulo(o, 'percentualAuxilioFuneralUsado', ctx),
+    sinistrosPagosQtd: numeroOuNulo(o, 'sinistrosPagosQtd', ctx),
+    sinistrosAvisadosQtd: numeroOuNulo(o, 'sinistrosAvisadosQtd', ctx),
+    sinistrosPagosSobreAvisadosPercentual: numeroOuNulo(o, 'sinistrosPagosSobreAvisadosPercentual', ctx),
+    sinistrosPagosValor: numeroOuNulo(o, 'sinistrosPagosValor', ctx),
+    sinistrosAvisadosValor: numeroOuNulo(o, 'sinistrosAvisadosValor', ctx),
+  };
+}
+
+export function validateCompetencias(data: unknown): CompetenciaDisponivel[] {
+  return lista(data, 'competencias').map((item, i) => {
+    const ctx = `competencias[${i}]`;
+    const o = objeto(item, ctx);
+    return { valor: texto(o, 'valor', ctx, RE_COMPETENCIA), rotulo: texto(o, 'rotulo', ctx) };
+  });
+}
+
+export function validateDiagnostico(data: unknown): Diagnostico {
+  const o = objeto(data, 'diagnostico');
+  const abas = lista(o.abas, 'diagnostico.abas').map((item, i) => {
+    const ctx = `diagnostico.abas[${i}]`;
+    const a = objeto(item, ctx);
+    const linhas = (v: unknown, c: string) =>
+      lista(v, c).map((n) => {
+        if (typeof n !== 'number') throw new ContratoDadosError(`${c}: deve conter números de linha`);
+        return n;
+      });
+    return {
+      aba: texto(a, 'aba', ctx),
+      registrosLidos: numero(a, 'registrosLidos', ctx),
+      registrosExcluidos: lista(a.registrosExcluidos, `${ctx}.registrosExcluidos`).map((e, j) => {
+        const ex = objeto(e, `${ctx}.registrosExcluidos[${j}]`);
+        return { motivo: texto(ex, 'motivo', ctx), quantidade: numero(ex, 'quantidade', ctx), linhas: linhas(ex.linhas, ctx) };
+      }),
+      alertas: lista(a.alertas, `${ctx}.alertas`).map((e, j) => {
+        const al = objeto(e, `${ctx}.alertas[${j}]`);
+        return {
+          codigo: texto(al, 'codigo', ctx),
+          coluna: textoOuNulo(al, 'coluna', ctx),
+          quantidade: numero(al, 'quantidade', ctx),
+          linhas: linhas(al.linhas, ctx),
+        };
+      }),
+    };
+  });
+  const limitacoes = lista(o.limitacoes, 'diagnostico.limitacoes').map((item, i) => {
+    const ctx = `diagnostico.limitacoes[${i}]`;
+    const l = objeto(item, ctx);
+    return {
+      modulo: enumerado(l, 'modulo', ctx, MODULOS),
+      indicador: texto(l, 'indicador', ctx),
+      motivo: texto(l, 'motivo', ctx),
+      pendencia: textoOuNulo(l, 'pendencia', ctx),
+    };
+  });
+  return {
+    carregadoEm: texto(o, 'carregadoEm', 'diagnostico'),
+    arquivoModificadoEm: texto(o, 'arquivoModificadoEm', 'diagnostico'),
+    abas,
+    limitacoes,
+  };
 }

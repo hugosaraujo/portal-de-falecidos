@@ -1,11 +1,12 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useFiltros } from '../contexts/FilterContext';
 import { getAuxilioFuneral } from '../services/dataService';
-import { AuxilioFuneralItem } from '../types/domain';
+import { AuxilioFuneralDados, AuxilioFuneralItem } from '../types/domain';
 import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { KpiCard } from '../components/common/KpiCard';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { HeartHandshake, DollarSign, Wallet, Percent } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -20,24 +21,29 @@ import {
 
 export function AuxilioFuneralPage() {
   const { filtros } = useFiltros();
-  const [dados, setDados] = useState<AuxilioFuneralItem[]>([]);
+  const [resposta, setResposta] = useState<AuxilioFuneralDados | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [seriesOcultas, setSeriesOcultas] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
     getAuxilioFuneral(filtros.competencia)
       .then((resultado) => {
         if (montado) {
-          setDados(resultado);
+          setResposta(resultado);
           setIsLoading(false);
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar auxílio funeral:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setResposta(null);
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -55,41 +61,44 @@ export function AuxilioFuneralPage() {
     }
   };
 
-  // Totais acumulados
+  // Série mensal e totais calculados no backend (null = indisponível)
+  const dados: AuxilioFuneralItem[] = useMemo(() => resposta?.mensal ?? [], [resposta]);
   const totais = useMemo(() => {
-    const orcadoTotal = dados.reduce((sum, d) => sum + d.orcado, 0);
-    const realizadoTotal = dados.reduce((sum, d) => sum + d.realizado, 0);
-    const saldoTotal = orcadoTotal - realizadoTotal;
-    const percentualTotal = orcadoTotal > 0 ? (realizadoTotal / orcadoTotal) * 100 : 0;
-    const beneficiosTotal = dados.reduce((sum, d) => sum + d.quantidadeBeneficios, 0);
-
+    const t = resposta?.totais;
     return {
-      orcadoTotal,
-      realizadoTotal,
-      saldoTotal,
-      percentualTotal,
-      beneficiosTotal,
+      orcadoTotal: t?.orcado ?? null,
+      realizadoTotal: t?.realizado ?? null,
+      saldoTotal: t?.saldo ?? null,
+      percentualTotal: t?.percentualUtilizado ?? null,
+      beneficiosTotal: t?.quantidadeBeneficios ?? null,
+      pagosSemValor: t?.pagosSemValor ?? 0,
     };
-  }, [dados]);
+  }, [resposta]);
 
   return (
     <div className="space-y-6">
       {/* Barra de Filtros: Apenas Período */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={false} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="auxilio-funeral" />
 
       {/* Cards de Execução Orçamentária */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           titulo="Orçamento Aprovado"
           valor={isLoading ? '...' : formatarMoeda(totais.orcadoTotal)}
-          subtitulo="Dotação total para o período"
+          subtitulo={totais.orcadoTotal === null ? 'Não disponível: orçamento ausente na fonte' : 'Dotação total para o período'}
           icone={<Wallet className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
         />
 
         <KpiCard
           titulo="Despesa Realizada"
           valor={isLoading ? '...' : formatarMoeda(totais.realizadoTotal)}
-          subtitulo={`${formatarNumeroInteiro(totais.beneficiosTotal)} benefícios pagos`}
+          subtitulo={
+            totais.pagosSemValor > 0
+              ? `${formatarNumeroInteiro(totais.beneficiosTotal)} benefícios pagos (soma parcial: ${formatarNumeroInteiro(totais.pagosSemValor)} sem valor)`
+              : `${formatarNumeroInteiro(totais.beneficiosTotal)} benefícios pagos`
+          }
           destaque="positivo"
           icone={<DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         />
@@ -97,16 +106,16 @@ export function AuxilioFuneralPage() {
         <KpiCard
           titulo="Saldo Orçamentário Disponível"
           valor={isLoading ? '...' : formatarMoeda(totais.saldoTotal)}
-          subtitulo="Margem orçamentária remanescente"
-          destaque={totais.saldoTotal >= 0 ? 'positivo' : 'critico'}
+          subtitulo={totais.saldoTotal === null ? 'Não disponível: depende do orçamento' : 'Margem orçamentária remanescente'}
+          destaque={totais.saldoTotal === null ? 'neutro' : totais.saldoTotal >= 0 ? 'positivo' : 'critico'}
           icone={<HeartHandshake className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
         />
 
         <KpiCard
           titulo="Execução Orçamentária"
           valor={isLoading ? '...' : formatarPercentual(totais.percentualTotal)}
-          subtitulo="Realizado sobre dotação aprovada"
-          destaque={totais.percentualTotal > 92 ? 'alerta' : 'neutro'}
+          subtitulo={totais.percentualTotal === null ? 'Não disponível: depende do orçamento' : 'Realizado sobre dotação aprovada'}
+          destaque={(totais.percentualTotal ?? 0) > 92 ? 'alerta' : 'neutro'}
           icone={<Percent className="w-5 h-5 text-slate-600 dark:text-slate-400" />}
         />
       </div>
@@ -139,7 +148,7 @@ export function AuxilioFuneralPage() {
               {dados.length === 0 ? (
                 <tr>
                   <td colSpan={6} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                    Nenhum registro de auxílio funeral para o período selecionado.
+                    Série mensal não disponível: o critério de competência do Auxílio Funeral ainda não foi validado.
                   </td>
                 </tr>
               ) : (
@@ -149,7 +158,7 @@ export function AuxilioFuneralPage() {
                       {item.mesRotulo}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums">
-                      {item.quantidadeBeneficios}
+                      {formatarNumeroInteiro(item.quantidadeBeneficios)}
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums font-medium">
                       {formatarMoeda(item.orcado)}
@@ -158,7 +167,7 @@ export function AuxilioFuneralPage() {
                       {formatarMoeda(item.realizado)}
                     </td>
                     <td className={`px-4 py-3 text-xs text-right tabular-nums font-semibold ${
-                      item.saldo >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                      item.saldo === null ? 'text-slate-400' : item.saldo >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                     }`}>
                       {formatarMoeda(item.saldo)}
                     </td>
@@ -170,11 +179,11 @@ export function AuxilioFuneralPage() {
                         <div className="w-16 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden" aria-hidden="true">
                           <div
                             className={`h-full rounded-full ${
-                              item.percentualUtilizado > 92
+                              (item.percentualUtilizado ?? 0) > 92
                                 ? 'bg-amber-500'
                                 : 'bg-blue-600 dark:bg-blue-400'
                             }`}
-                            style={{ width: `${Math.min(item.percentualUtilizado, 100)}%` }}
+                            style={{ width: `${Math.min(item.percentualUtilizado ?? 0, 100)}%` }}
                           />
                         </div>
                       </div>
@@ -187,11 +196,11 @@ export function AuxilioFuneralPage() {
               <tfoot className="border-t-2 border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/60 font-semibold text-xs text-slate-900 dark:text-slate-100">
                 <tr>
                   <th scope="row" className="px-4 py-3">Total Acumulado</th>
-                  <td className="px-4 py-3 text-right tabular-nums">{totais.beneficiosTotal}</td>
+                  <td className="px-4 py-3 text-right tabular-nums">{formatarNumeroInteiro(totais.beneficiosTotal)}</td>
                   <td className="px-4 py-3 text-right tabular-nums">{formatarMoeda(totais.orcadoTotal)}</td>
                   <td className="px-4 py-3 text-right tabular-nums text-blue-700 dark:text-blue-400">{formatarMoeda(totais.realizadoTotal)}</td>
                   <td className={`px-4 py-3 text-right tabular-nums font-bold ${
-                    totais.saldoTotal >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
+                    totais.saldoTotal === null ? 'text-slate-400' : totais.saldoTotal >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-600 dark:text-red-400'
                   }`}>
                     {formatarMoeda(totais.saldoTotal)}
                   </td>

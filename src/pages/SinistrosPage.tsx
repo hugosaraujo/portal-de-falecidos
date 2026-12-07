@@ -6,6 +6,7 @@ import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../uti
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { KpiCard } from '../components/common/KpiCard';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { ShieldAlert, CheckCircle2, AlertCircle, Percent } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -31,6 +32,7 @@ export function SinistrosPage() {
   const { filtros } = useFiltros();
   const [dados, setDados] = useState<SinistrosDados | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
 
   // Estados de visibilidade para as legendas interativas
   const [seriesOcultasBar, setSeriesOcultasBar] = useState<Record<string, boolean>>({});
@@ -39,6 +41,7 @@ export function SinistrosPage() {
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
     getSinistros({
       competencia: filtros.competencia,
@@ -51,8 +54,11 @@ export function SinistrosPage() {
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar dados de sinistros:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setDados(null);
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -92,41 +98,43 @@ export function SinistrosPage() {
 
 
 
-  // Totais consolidados
+  // Totais calculados no backend (null = indisponível)
   const totais = useMemo(() => {
-    if (!dados) {
-      return { avisadosQtd: 0, avisadosValor: 0, pagosQtd: 0, pagosValor: 0, taxaQtd: 0, taxaValor: 0 };
-    }
-
-    const avisadosQtd = dados.mensal.reduce((acc, m) => acc + m.avisadosQtd, 0);
-    const avisadosValor = dados.mensal.reduce((acc, m) => acc + m.avisadosValor, 0);
-    const pagosQtd = dados.mensal.reduce((acc, m) => acc + m.pagosQtd, 0);
-    const pagosValor = dados.mensal.reduce((acc, m) => acc + m.pagosValor, 0);
-
-    const taxaQtd = avisadosQtd > 0 ? (pagosQtd / avisadosQtd) * 100 : 0;
-    const taxaValor = avisadosValor > 0 ? (pagosValor / avisadosValor) * 100 : 0;
-
-    return { avisadosQtd, avisadosValor, pagosQtd, pagosValor, taxaQtd, taxaValor };
+    const t = dados?.totais;
+    return {
+      avisadosQtd: t?.avisadosQtd ?? null,
+      avisadosValor: t?.avisadosValor ?? null,
+      pagosQtd: t?.pagosQtd ?? null,
+      pagosValor: t?.pagosValor ?? null,
+      pagosSemValor: t?.pagosSemValor ?? 0,
+      taxaQtd: t?.taxaLiquidacaoQtd ?? null,
+      taxaValor: t?.taxaLiquidacaoValor ?? null,
+      semCoberturaQtd: t?.semCoberturaQtd ?? null,
+      ressarcidosQtd: t?.ressarcidosQtd ?? null,
+      ressarcidosValor: t?.ressarcidosValor ?? null,
+    };
   }, [dados]);
 
   return (
     <div className="space-y-6">
       {/* Filtros Contextuais: Na tela de Sinistros, Período e Cobertura são exibidos */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={true} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="sinistros" />
 
       {/* Cards de Indicadores de Sinistros */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           titulo="Sinistros Avisados"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.avisadosQtd)}
-          subtitulo={`Valor avisado: ${formatarMoeda(totais.avisadosValor)}`}
+          subtitulo={totais.avisadosQtd === null ? 'Não disponível: data de aviso ausente na fonte' : `Valor avisado: ${formatarMoeda(totais.avisadosValor)}`}
           icone={<AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
         />
 
         <KpiCard
           titulo="Sinistros Pagos (Liquidados)"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.pagosQtd)}
-          subtitulo={`Valor pago: ${formatarMoeda(totais.pagosValor)}`}
+          subtitulo={`Valor pago: ${formatarMoeda(totais.pagosValor)}${totais.pagosSemValor > 0 ? ` (parcial: ${formatarNumeroInteiro(totais.pagosSemValor)} sem valor)` : ''}`}
           destaque="positivo"
           icone={<CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         />
@@ -134,14 +142,14 @@ export function SinistrosPage() {
         <KpiCard
           titulo="Taxa de Liquidação (Quantidade)"
           valor={isLoading ? '...' : formatarPercentual(totais.taxaQtd)}
-          subtitulo="Pagos sobre avisados no período"
+          subtitulo={totais.taxaQtd === null ? 'Não disponível: depende dos avisados' : 'Pagos sobre avisados no período'}
           icone={<Percent className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
         />
 
         <KpiCard
           titulo="Taxa de Liquidação (Financeiro)"
           valor={isLoading ? '...' : formatarPercentual(totais.taxaValor)}
-          subtitulo="Montante pago sobre avisado"
+          subtitulo={totais.taxaValor === null ? 'Não disponível: depende dos avisados' : 'Montante pago sobre avisado'}
           destaque="positivo"
           icone={<ShieldAlert className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
         />
@@ -215,8 +223,12 @@ export function SinistrosPage() {
         {/* Gráfico 2: Distribuição por Tipo de Seguro com Legenda Interativa */}
         <AccessibleChartWrapper<SinistroDistribuicao>
           titulo="Distribuição por Modalidade de Cobertura"
-          subtitulo="Participação de Prestamista, FQM e Sem cobertura (clique na legenda para alternar fatias)"
-          descricaoAcessivel="Gráfico demonstrando a distribuição dos sinistros por tipo: Prestamista, FQM e Sem cobertura."
+          subtitulo={`Sinistros pagos por modalidade (clique na legenda para alternar fatias)${
+            totais.semCoberturaQtd !== null
+              ? `. Fora da distribuição: Sem cobertura ${formatarNumeroInteiro(totais.semCoberturaQtd)} · Ressarcidos ${formatarNumeroInteiro(totais.ressarcidosQtd)} (${formatarMoeda(totais.ressarcidosValor)})`
+              : ''
+          }`}
+          descricaoAcessivel="Gráfico demonstrando a distribuição dos sinistros pagos por modalidade: Prestamista e FQM."
           dadosTabela={distribuicaoOriginal}
           colunas={[
             { header: 'Modalidade', accessor: (d) => d.tipo },
@@ -312,6 +324,13 @@ export function SinistrosPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {(dados?.mensal ?? []).length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    Série mensal não disponível: o critério de competência de Sinistros ainda não foi validado.
+                  </td>
+                </tr>
+              )}
               {(dados?.mensal ?? []).map((m) => (
                 <tr key={m.competencia} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
                   <td className="px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100">

@@ -1,4 +1,5 @@
 import React, { ReactNode } from 'react';
+import { INDISPONIVEL } from '../../utils/formatters';
 
 interface KpiCardProps {
   titulo: string;
@@ -33,7 +34,14 @@ export function KpiCard({ titulo, valor, subtitulo, icone, destaque = 'neutro' }
 
       <div className="mt-3">
         <div className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 tabular-nums">
-          {valor}
+          {valor === INDISPONIVEL ? (
+            <>
+              <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">{INDISPONIVEL}</span>
+              <span className="sr-only">Não disponível</span>
+            </>
+          ) : (
+            valor
+          )}
         </div>
         {subtitulo && (
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">

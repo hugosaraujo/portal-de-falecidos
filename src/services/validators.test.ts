@@ -5,168 +5,121 @@ import {
   validateAuxilioFuneral,
   validateSinistros,
   validateValoresApropriados,
+  validateIndicadoresVisaoGeral,
+  validateDiagnostico,
   ContratoDadosError,
 } from './validators';
 
+// Dados exclusivamente sintéticos.
+const resgateValido = {
+  id: 'A1B2C3D4',
+  numeroProcesso: '#TMP-A1B2C3D4',
+  status: 'pago',
+  tipo: 'Prestamista',
+  dataEntrada: null,
+  dataDocumentacaoCompleta: '2024-09-15',
+  dataPagamento: '2024-10-01',
+  quantidadeHerdeiros: 2,
+  valorTotal: 10000,
+  valorApropriado: 8000,
+  valorNaoApropriado: 2000,
+  competencia: '2024-09',
+  alertas: [],
+};
+
 describe('Validação em Tempo de Execução dos Contratos de Dados', () => {
-  it('valida com sucesso um item de resgate em conformidade com o contrato', () => {
-    const raw = [
-      {
-        id: '1042',
-        numeroProcesso: '#1042',
-        status: 'em_analise',
-        tipo: 'Prestamista',
-        dataEntrada: '2024-08-10',
-        dataDocumentacaoCompleta: '2024-09-01',
-        quantidadeHerdeiros: 3,
-        valorTotal: 84500.5,
-        valorApropriado: 52000.0,
-        valorNaoApropriado: 32500.5,
-        competencia: '2024-09',
-      },
-    ];
-
-    const resultado = validateResgates(raw);
-    expect(resultado).toHaveLength(1);
-    expect(resultado[0].numeroProcesso).toBe('#1042');
-    expect(resultado[0].competencia).toBe('2024-09');
+  it('valida um resgate e deriva a competência da documentação completa', () => {
+    const [r] = validateResgates([{ ...resgateValido, competencia: 'ignorada' }]);
+    expect(r.numeroProcesso).toBe('#TMP-A1B2C3D4');
+    expect(r.competencia).toBe('2024-09');
   });
 
-  it('deriva a competência automaticamente a partir da data de documentação completa', () => {
-    const raw = [
+  it('aceita null para informações indisponíveis, sem convertê-las em zero', () => {
+    const [r] = validateResgates([
       {
-        id: '1043',
-        numeroProcesso: '#1043',
-        status: 'pago',
-        tipo: 'FQM',
-        dataEntrada: '2024-08-10',
-        dataDocumentacaoCompleta: '2024-09-15',
-        quantidadeHerdeiros: 1,
-        valorTotal: 10000,
-        valorApropriado: 8000,
-        valorNaoApropriado: 2000,
-        competencia: '',
+        ...resgateValido,
+        dataDocumentacaoCompleta: null,
+        dataPagamento: null,
+        quantidadeHerdeiros: null,
+        valorApropriado: null,
+        valorNaoApropriado: null,
+        tipo: 'nao_identificada',
       },
-    ];
-
-    const resultado = validateResgates(raw);
-    expect(resultado[0].competencia).toBe('2024-09');
+    ]);
+    expect(r.competencia).toBeNull();
+    expect(r.quantidadeHerdeiros).toBeNull();
+    expect(r.valorApropriado).toBeNull();
   });
 
-  it('lança ContratoDadosError se o identificador do processo não contiver #', () => {
-    const raw = [
-      {
-        id: '1044',
-        numeroProcesso: '1044', // Sem '#'
-        status: 'pago',
-        tipo: 'Prestamista',
-        dataEntrada: '2024-08-10',
-        dataDocumentacaoCompleta: '2024-09-15',
-        quantidadeHerdeiros: 1,
-        valorTotal: 10000,
-        valorApropriado: 8000,
-        valorNaoApropriado: 2000,
-      },
-    ];
-
-    expect(() => validateResgates(raw)).toThrow(ContratoDadosError);
+  it('rejeita identificador sem #, status, cobertura ou data inválidos', () => {
+    expect(() => validateResgates([{ ...resgateValido, numeroProcesso: 'A1B2' }])).toThrow(ContratoDadosError);
+    expect(() => validateResgates([{ ...resgateValido, status: 'aprovado' }])).toThrow(ContratoDadosError);
+    expect(() => validateResgates([{ ...resgateValido, tipo: 'Sem cobertura' }])).toThrow(ContratoDadosError);
+    expect(() => validateResgates([{ ...resgateValido, dataDocumentacaoCompleta: '15/09/2024' }])).toThrow(ContratoDadosError);
+    expect(() => validateResgates([{ ...resgateValido, valorTotal: -1 }])).toThrow(ContratoDadosError);
   });
 
-  it('lança ContratoDadosError se status ou tipo for inválido', () => {
-    const raw = [
-      {
-        id: '1045',
-        numeroProcesso: '#1045',
-        status: 'status_inexistente',
-        tipo: 'Prestamista',
-        dataEntrada: '2024-08-10',
-        dataDocumentacaoCompleta: '2024-09-15',
-        quantidadeHerdeiros: 1,
-        valorTotal: 10000,
-        valorApropriado: 8000,
-        valorNaoApropriado: 2000,
-      },
-    ];
-
-    expect(() => validateResgates(raw)).toThrow(ContratoDadosError);
-  });
-
-  it('valida os dados de consolidação mensal', () => {
-    const raw = [
-      {
-        competencia: '2024-05',
-        mesRotulo: 'Mai/2024',
-        quantidadeResgates: 28,
-        quantidadeHerdeiros: 64,
-        valorApropriado: 1420500.0,
-        valorNaoApropriado: 380200.0,
-        valorTotal: 1800700.0,
-      },
-    ];
-
-    const resultado = validateConsolidacao(raw);
-    expect(resultado[0].valorTotal).toBe(1800700.0);
-  });
-
-  it('valida os dados de auxílio funeral', () => {
-    const raw = [
-      {
-        competencia: '2024-05',
-        mesRotulo: 'Mai/2024',
-        orcado: 160000.0,
-        realizado: 128500.0,
-        saldo: 31500.0,
-        percentualUtilizado: 80.31,
-        quantidadeBeneficios: 26,
-      },
-    ];
-
-    const resultado = validateAuxilioFuneral(raw);
-    expect(resultado[0].saldo).toBe(31500.0);
-  });
-
-  it('valida a estrutura de sinistros e suas modalidades', () => {
-    const raw = {
-      mensal: [
-        {
-          competencia: '2024-05',
-          mesRotulo: 'Mai/2024',
-          avisadosQtd: 34,
-          avisadosValor: 1720000.0,
-          pagosQtd: 29,
-          pagosValor: 1465000.0,
-          taxaLiquidacaoQtd: 85.29,
-          taxaLiquidacaoValor: 85.17,
-        },
-      ],
-      distribuicaoTipo: [
-        {
-          tipo: 'Prestamista',
-          quantidade: 152,
-          valor: 7760000.0,
-          percentual: 65.5,
-        },
-      ],
+  it('valida a consolidação mensal com contagem de registros incompletos', () => {
+    const item = {
+      competencia: '2024-09',
+      mesRotulo: 'Set/2024',
+      quantidadeResgates: 3,
+      quantidadeHerdeiros: 4,
+      valorApropriado: 100,
+      valorNaoApropriado: 50,
+      valorTotal: 150,
+      registrosIncompletos: { quantidadeHerdeiros: 1, valorApropriado: 0, valorNaoApropriado: 0, valorTotal: 0 },
     };
-
-    const resultado = validateSinistros(raw);
-    expect(resultado.mensal[0].avisadosQtd).toBe(34);
-    expect(resultado.distribuicaoTipo[0].tipo).toBe('Prestamista');
+    expect(validateConsolidacao([item])[0].registrosIncompletos.quantidadeHerdeiros).toBe(1);
+    expect(() => validateConsolidacao([{ ...item, registrosIncompletos: undefined }])).toThrow(ContratoDadosError);
   });
 
-  it('valida as rubricas de valores apropriados com as siglas oficiais', () => {
-    const raw = [
-      {
-        rubricaId: 'cotas',
-        rubricaNome: 'Cotas',
-        valorResgatado: 4250000.0,
-        valorRestante: 530000.0,
-        valorTotal: 4780000.0,
-        percentualResgatado: 88.91,
-      },
-    ];
+  it('valida auxílio funeral com orçamento indisponível', () => {
+    const dados = validateAuxilioFuneral({
+      mensal: [],
+      totais: { orcado: null, realizado: 500, saldo: null, percentualUtilizado: null, quantidadeBeneficios: 2, pagosSemValor: 0 },
+    });
+    expect(dados.totais.orcado).toBeNull();
+    expect(dados.totais.realizado).toBe(500);
+  });
 
-    const resultado = validateValoresApropriados(raw);
-    expect(resultado[0].rubricaNome).toBe('Cotas');
+  it('valida sinistros com avisados indisponíveis e modalidades oficiais', () => {
+    const totais = {
+      avisadosQtd: null, avisadosValor: null, pagosQtd: 2, pagosValor: 300, pagosSemValor: 0,
+      taxaLiquidacaoQtd: null, taxaLiquidacaoValor: null, semCoberturaQtd: 1, ressarcidosQtd: 0, ressarcidosValor: 0,
+    };
+    const dados = validateSinistros({
+      mensal: [],
+      distribuicaoTipo: [{ tipo: 'FQM', quantidade: 2, valor: 300, percentual: 100 }],
+      totais,
+    });
+    expect(dados.totais.avisadosQtd).toBeNull();
+    expect(() =>
+      validateSinistros({ mensal: [], distribuicaoTipo: [{ tipo: 'Outro', quantidade: 1, valor: 1, percentual: 1 }], totais })
+    ).toThrow(ContratoDadosError);
+  });
+
+  it('valida rubricas com as siglas oficiais', () => {
+    const base = { rubricaNome: 'DAP', valorResgatado: 10, valorRestante: null, valorTotal: null, percentualResgatado: null, registrosDesconsiderados: 0 };
+    expect(validateValoresApropriados([{ ...base, rubricaId: 'dap' }])[0].valorRestante).toBeNull();
+    expect(() => validateValoresApropriados([{ ...base, rubricaId: 'xyz' }])).toThrow(ContratoDadosError);
+  });
+
+  it('valida indicadores da visão geral e o diagnóstico', () => {
+    const indicadores = validateIndicadoresVisaoGeral({
+      totalResgatesPeriodo: 1, valorTotalResgatado: 10, resgatesPagosSemValor: 0,
+      orcamentoAuxilioTotal: null, realizadoAuxilioTotal: null, percentualAuxilioFuneralUsado: null,
+      sinistrosPagosQtd: null, sinistrosAvisadosQtd: null, sinistrosPagosSobreAvisadosPercentual: null,
+      sinistrosPagosValor: null, sinistrosAvisadosValor: null,
+    });
+    expect(indicadores.percentualAuxilioFuneralUsado).toBeNull();
+
+    const diagnostico = validateDiagnostico({
+      carregadoEm: '2026-12-07T10:00:00.000Z',
+      arquivoModificadoEm: '2026-12-01T10:00:00.000Z',
+      abas: [{ aba: 'Sinistro', registrosLidos: 2, registrosExcluidos: [], alertas: [{ codigo: 'data_invalida', coluna: 'E', quantidade: 1, linhas: [3] }] }],
+      limitacoes: [{ modulo: 'sinistros', indicador: 'Avisados', motivo: 'Sem data de aviso.', pendencia: 'P11' }],
+    });
+    expect(diagnostico.limitacoes).toHaveLength(1);
   });
 });

@@ -1,204 +1,124 @@
 /**
  * Camada de Acesso a Dados — GECOR/COADM Cooperforte
- * Ponto único de isolamento para consumo de dados da aplicação.
- * Nesta fase lê e valida os arquivos JSON locais em runtime;
- * no futuro poderá alternar para chamadas a uma API REST sem que nenhuma tela precise ser alterada.
+ * Ponto único de acesso aos dados da aplicação. Consome a API REST do backend
+ * (server/, que lê a planilha local) e valida cada resposta contra o contrato em runtime.
+ *
+ * Não há fallback para dados fictícios: se a API estiver indisponível, as telas exibem erro.
  */
 
-import rawResgates from '../data/mock/resgates.json';
-import rawConsolidacao from '../data/mock/consolidacao.json';
-import rawAuxilioFuneral from '../data/mock/auxilio-funeral.json';
-import rawSinistros from '../data/mock/sinistros.json';
-import rawValoresApropriados from '../data/mock/valores-apropriados.json';
-
 import {
-  ProcessoResgate,
+  AuxilioFuneralDados,
+  CompetenciaDisponivel,
   ConsolidacaoMensal,
-  AuxilioFuneralItem,
+  Diagnostico,
+  FiltrosGlobais,
+  IndicadoresVisaoGeral,
+  Limitacao,
+  ModuloPortal,
+  ProcessoResgate,
   SinistrosDados,
   ValorApropriadoRubrica,
-  IndicadoresVisaoGeral,
-  FiltrosGlobais,
 } from '../types/domain';
 
 import {
-  validateResgates,
-  validateConsolidacao,
   validateAuxilioFuneral,
+  validateCompetencias,
+  validateConsolidacao,
+  validateDiagnostico,
+  validateIndicadoresVisaoGeral,
+  validateResgates,
   validateSinistros,
   validateValoresApropriados,
 } from './validators';
 
-// Cache interno dos dados validados em runtime
-let cachedResgates: ProcessoResgate[] | null = null;
-let cachedConsolidacao: ConsolidacaoMensal[] | null = null;
-let cachedAuxilioFuneral: AuxilioFuneralItem[] | null = null;
-let cachedSinistros: SinistrosDados | null = null;
-let cachedValoresApropriados: ValorApropriadoRubrica[] | null = null;
+const API_BASE_URL = '/api';
 
-function carregarEValidarTodos(): void {
-  if (!cachedResgates) {
-    cachedResgates = validateResgates(rawResgates);
-  }
-  if (!cachedConsolidacao) {
-    cachedConsolidacao = validateConsolidacao(rawConsolidacao);
-  }
-  if (!cachedAuxilioFuneral) {
-    cachedAuxilioFuneral = validateAuxilioFuneral(rawAuxilioFuneral);
-  }
-  if (!cachedSinistros) {
-    cachedSinistros = validateSinistros(rawSinistros);
-  }
-  if (!cachedValoresApropriados) {
-    cachedValoresApropriados = validateValoresApropriados(rawValoresApropriados);
+export class ErroServicoDados extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ErroServicoDados';
   }
 }
 
-/**
- * Retorna os processos de resgate aplicando eventuais filtros contextuais
- * (competência derivada da data de documentação completa, status e tipo).
- */
-export async function getResgates(filtros?: Partial<FiltrosGlobais>): Promise<ProcessoResgate[]> {
-  carregarEValidarTodos();
-  let lista = [...(cachedResgates ?? [])];
-
-  if (filtros) {
-    if (filtros.competencia && filtros.competencia !== 'todas') {
-      lista = lista.filter((item) => item.competencia === filtros.competencia);
-    }
-    if (filtros.status && filtros.status !== 'todos') {
-      lista = lista.filter((item) => item.status === filtros.status);
-    }
-    if (filtros.tipo && filtros.tipo !== 'todos') {
-      lista = lista.filter((item) => item.tipo === filtros.tipo);
-    }
+async function obter<T>(
+  rota: string,
+  parametros: Record<string, string | undefined>,
+  validar: (dados: unknown) => T
+): Promise<T> {
+  const query = new URLSearchParams();
+  for (const [chave, valor] of Object.entries(parametros)) {
+    // 'todas' / 'todos' são os padrões da API e não precisam ser enviados.
+    if (valor && valor !== 'todas' && valor !== 'todos') query.set(chave, valor);
   }
+  const qs = query.toString();
 
-  return lista;
-}
-
-/**
- * Retorna a série histórica de consolidação mensal.
- */
-export async function getConsolidacaoMensal(competencia?: string): Promise<ConsolidacaoMensal[]> {
-  carregarEValidarTodos();
-  let lista = [...(cachedConsolidacao ?? [])];
-
-  if (competencia && competencia !== 'todas') {
-    lista = lista.filter((item) => item.competencia === competencia);
+  let resposta: Response;
+  try {
+    resposta = await fetch(`${API_BASE_URL}${rota}${qs ? `?${qs}` : ''}`, { headers: { Accept: 'application/json' } });
+  } catch {
+    throw new ErroServicoDados('Serviço de dados indisponível. Verifique se o backend está em execução.');
   }
-
-  return lista;
-}
-
-/**
- * Retorna a execução orçamentária do Auxílio Funeral.
- */
-export async function getAuxilioFuneral(competencia?: string): Promise<AuxilioFuneralItem[]> {
-  carregarEValidarTodos();
-  let lista = [...(cachedAuxilioFuneral ?? [])];
-
-  if (competencia && competencia !== 'todas') {
-    lista = lista.filter((item) => item.competencia === competencia);
+  if (!resposta.ok) {
+    throw new ErroServicoDados(`O serviço de dados respondeu com erro (HTTP ${resposta.status}).`);
   }
-
-  return lista;
+  return validar(await resposta.json());
 }
 
-/**
- * Retorna os dados de Sinistros (série mensal e distribuição por modalidade).
- */
-export async function getSinistros(filtros?: { tipo?: string; competencia?: string }): Promise<SinistrosDados> {
-  carregarEValidarTodos();
-  const dados = cachedSinistros!;
+/** Processos de resgate (filtros: competência da documentação completa e status). */
+export function getResgates(filtros?: Partial<FiltrosGlobais>): Promise<ProcessoResgate[]> {
+  return obter('/resgates', { competencia: filtros?.competencia, status: filtros?.status }, validateResgates);
+}
 
-  let mensal = [...dados.mensal];
-  let distribuicao = [...dados.distribuicaoTipo];
+/** Série de consolidação mensal por competência da documentação completa. */
+export function getConsolidacaoMensal(competencia?: string): Promise<ConsolidacaoMensal[]> {
+  return obter('/consolidacao', { competencia }, validateConsolidacao);
+}
 
-  if (filtros?.competencia && filtros.competencia !== 'todas') {
-    mensal = mensal.filter((item) => item.competencia === filtros.competencia);
+/** Auxílio Funeral: série mensal (quando disponível) e totais. */
+export function getAuxilioFuneral(competencia?: string): Promise<AuxilioFuneralDados> {
+  return obter('/auxilio-funeral', { competencia }, validateAuxilioFuneral);
+}
+
+/** Sinistros: série mensal (quando disponível), distribuição por modalidade e totais. */
+export function getSinistros(filtros?: { tipo?: string; competencia?: string }): Promise<SinistrosDados> {
+  return obter('/sinistros', { competencia: filtros?.competencia, tipo: filtros?.tipo }, validateSinistros);
+}
+
+/** Valores resgatados por rubrica contábil. */
+export function getValoresApropriados(competencia?: string): Promise<ValorApropriadoRubrica[]> {
+  return obter('/valores-apropriados', { competencia }, validateValoresApropriados);
+}
+
+/** Indicadores da faixa de topo da Visão Geral. */
+export function getIndicadoresVisaoGeral(competencia?: string): Promise<IndicadoresVisaoGeral> {
+  return obter('/visao-geral', { competencia }, validateIndicadoresVisaoGeral);
+}
+
+/** Competências disponíveis (derivadas da documentação completa dos resgates). */
+export function getCompetenciasDisponiveis(): Promise<CompetenciaDisponivel[]> {
+  return obter('/competencias', {}, validateCompetencias);
+}
+
+let diagnosticoEmCache: Promise<Diagnostico> | null = null;
+
+/** Diagnóstico da carga (inconsistências e limitações). A carga só muda com o reinício do backend. */
+export function getDiagnostico(): Promise<Diagnostico> {
+  if (!diagnosticoEmCache) {
+    diagnosticoEmCache = obter('/diagnostico', {}, validateDiagnostico).catch((erro) => {
+      diagnosticoEmCache = null;
+      throw erro;
+    });
   }
-
-  if (filtros?.tipo && filtros.tipo !== 'todos') {
-    distribuicao = distribuicao.filter((item) => item.tipo === filtros.tipo);
-  }
-
-  return {
-    mensal,
-    distribuicaoTipo: distribuicao,
-  };
+  return diagnosticoEmCache;
 }
 
-/**
- * Retorna os demonstrativos das contas de passivo por rubrica contábil.
- */
-export async function getValoresApropriados(): Promise<ValorApropriadoRubrica[]> {
-  carregarEValidarTodos();
-  return [...(cachedValoresApropriados ?? [])];
+/** Limitações conhecidas dos indicadores de um módulo. */
+export async function getLimitacoes(modulo: ModuloPortal): Promise<Limitacao[]> {
+  const diagnostico = await getDiagnostico();
+  return diagnostico.limitacoes.filter((l) => l.modulo === modulo);
 }
 
-/**
- * Calcula os indicadores agregados para a faixa de topo da Visão Geral:
- * 1. Resgates no período (contagem)
- * 2. Valor total resgatado (R$)
- * 3. % do orçamento do auxílio funeral utilizado
- * 4. Sinistros pagos sobre avisados (% e valores)
- */
-export async function getIndicadoresVisaoGeral(competencia?: string): Promise<IndicadoresVisaoGeral> {
-  carregarEValidarTodos();
-
-  const resgates = await getResgates({ competencia });
-  const auxilio = await getAuxilioFuneral(competencia);
-  const sinistros = await getSinistros({ competencia });
-
-  // 1. Resgates no período
-  const totalResgatesPeriodo = resgates.length;
-
-  // 2. Valor total resgatado (somente processos pagos na competência)
-  const valorTotalResgatado = resgates
-    .filter((r) => r.status === 'pago')
-    .reduce((acc, curr) => acc + curr.valorTotal, 0);
-
-  // 3. Auxílio funeral
-  const orcamentoAuxilioTotal = auxilio.reduce((acc, curr) => acc + curr.orcado, 0);
-  const realizadoAuxilioTotal = auxilio.reduce((acc, curr) => acc + curr.realizado, 0);
-  const percentualAuxilioFuneralUsado =
-    orcamentoAuxilioTotal > 0 ? (realizadoAuxilioTotal / orcamentoAuxilioTotal) * 100 : 0;
-
-  // 4. Sinistros pagos sobre avisados
-  const sinistrosAvisadosQtd = sinistros.mensal.reduce((acc, curr) => acc + curr.avisadosQtd, 0);
-  const sinistrosPagosQtd = sinistros.mensal.reduce((acc, curr) => acc + curr.pagosQtd, 0);
-  const sinistrosAvisadosValor = sinistros.mensal.reduce((acc, curr) => acc + curr.avisadosValor, 0);
-  const sinistrosPagosValor = sinistros.mensal.reduce((acc, curr) => acc + curr.pagosValor, 0);
-  const sinistrosPagosSobreAvisadosPercentual =
-    sinistrosAvisadosQtd > 0 ? (sinistrosPagosQtd / sinistrosAvisadosQtd) * 100 : 0;
-
-  return {
-    totalResgatesPeriodo,
-    valorTotalResgatado,
-    orcamentoAuxilioTotal,
-    realizadoAuxilioTotal,
-    percentualAuxilioFuneralUsado,
-    sinistrosPagosQtd,
-    sinistrosAvisadosQtd,
-    sinistrosPagosSobreAvisadosPercentual,
-    sinistrosPagosValor,
-    sinistrosAvisadosValor,
-  };
-}
-
-/**
- * Retorna a lista de competências disponíveis ordenadas cronologicamente
- */
-export async function getCompetenciasDisponiveis(): Promise<{ valor: string; rotulo: string }[]> {
-  carregarEValidarTodos();
-  const mapa = new Map<string, string>();
-
-  cachedConsolidacao?.forEach((item) => {
-    mapa.set(item.competencia, item.mesRotulo);
-  });
-
-  return Array.from(mapa.entries())
-    .sort((a, b) => a[0].localeCompare(b[0]))
-    .map(([valor, rotulo]) => ({ valor, rotulo }));
+/** Limpa o cache interno (uso em testes). */
+export function limparCacheDataService(): void {
+  diagnosticoEmCache = null;
 }

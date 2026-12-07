@@ -12,6 +12,13 @@ export default defineConfig(() => {
       },
     },
     server: {
+      // Encaminha as chamadas /api ao backend local (npm run dev:api), sem CORS.
+      proxy: {
+        '/api': {
+          target: `http://127.0.0.1:${process.env.API_PORT || 3001}`,
+          changeOrigin: false,
+        },
+      },
       // HMR is disabled in AI Studio via DISABLE_HMR env var.
       // Do not modify—file watching is disabled to prevent flickering during agent edits.
       hmr: process.env.DISABLE_HMR !== 'true',

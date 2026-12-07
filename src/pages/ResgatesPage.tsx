@@ -3,24 +3,27 @@ import { useFiltros } from '../contexts/FilterContext';
 import { getResgates } from '../services/dataService';
 import { ProcessoResgate } from '../types/domain';
 import { calcularPrazo60Dias } from '../utils/calculations';
-import { formatarMoeda, formatarData, formatarNumeroInteiro } from '../utils/formatters';
+import { formatarMoeda, formatarData, formatarNumeroInteiro, INDISPONIVEL } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
 import { ProcessoBadge, PrazoBadge } from '../components/common/StatusBadge';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { Search, ArrowUpDown } from 'lucide-react';
 
 export function ResgatesPage() {
   const { filtros } = useFiltros();
   const [resgates, setResgates] = useState<ProcessoResgate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
   const [ordenarPorPrazo, setOrdenarPorPrazo] = useState(false);
 
-  // Data de referência de simulação dos prazos (31/10/2024, data de fechamento do semestre mock)
-  const dataReferenciaMock = '2024-10-31';
+  // Data de referência dos prazos: o dia atual
+  const dataReferencia = useMemo(() => new Date(), []);
 
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
     getResgates({
       competencia: filtros.competencia,
@@ -33,8 +36,10 @@ export function ResgatesPage() {
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar processos de resgates:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -55,17 +60,16 @@ export function ResgatesPage() {
   // Processos com cálculo de prazo incorporado
   const processosComPrazo = useMemo(() => {
     return resgates.map((processo) => {
-      const prazo = calcularPrazo60Dias(
-        processo.dataDocumentacaoCompleta,
-        processo.status,
-        dataReferenciaMock
-      );
+      // Sem data de documentação completa válida não há prazo calculável.
+      const prazo = processo.dataDocumentacaoCompleta
+        ? calcularPrazo60Dias(processo.dataDocumentacaoCompleta, processo.status, dataReferencia)
+        : null;
       return {
         ...processo,
         prazo,
       };
     });
-  }, [resgates]);
+  }, [resgates, dataReferencia]);
 
   // Filtragem e ordenação
   const processosFiltrados = useMemo(() => {
@@ -81,15 +85,17 @@ export function ResgatesPage() {
     if (ordenarPorPrazo) {
       resultado.sort((a, b) => {
         // Vencidos primeiro, depois em atenção, depois regulares, e concluídos por último
-        const peso = (status: string) => {
+        // Processos sem prazo calculável ficam por último
+        const peso = (status: string | undefined) => {
           if (status === 'vencido') return 1;
           if (status === 'atencao') return 2;
           if (status === 'regular') return 3;
-          return 4;
+          if (status === 'concluido') return 4;
+          return 5;
         };
-        const difPeso = peso(a.prazo.statusPrazo) - peso(b.prazo.statusPrazo);
+        const difPeso = peso(a.prazo?.statusPrazo) - peso(b.prazo?.statusPrazo);
         if (difPeso !== 0) return difPeso;
-        return a.prazo.diasRestantes - b.prazo.diasRestantes;
+        return (a.prazo?.diasRestantes ?? 0) - (b.prazo?.diasRestantes ?? 0);
       });
     }
 
@@ -100,6 +106,8 @@ export function ResgatesPage() {
     <div className="space-y-6">
       {/* Filtros Contextuais: Na tela de Resgates, Período e Status são exibidos */}
       <FilterBar showCompetencia={true} showStatus={true} showTipo={false} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="resgates" />
 
       {/* Cartões de Status da Esteira */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
@@ -204,9 +212,9 @@ export function ResgatesPage() {
 
                   // Destaque visual estrito de linha
                   let linhaClasse = 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors';
-                  if (prazo.isVencido) {
+                  if (prazo?.isVencido) {
                     linhaClasse = 'bg-red-50/30 dark:bg-red-950/15 hover:bg-red-50/50 dark:hover:bg-red-950/25 transition-colors';
-                  } else if (prazo.isAtencao) {
+                  } else if (prazo?.isAtencao) {
                     linhaClasse = 'bg-amber-50/30 dark:bg-amber-950/15 hover:bg-amber-50/50 dark:hover:bg-amber-950/25 transition-colors';
                   }
 
@@ -229,7 +237,9 @@ export function ResgatesPage() {
 
                       {/* Data Limite (+60 dias corridos) com Destaque Cromático Estrito */}
                       <td className="px-4 py-3 text-xs tabular-nums whitespace-nowrap font-medium">
-                        {prazo.isVencido ? (
+                        {!prazo ? (
+                          <span className="text-slate-400 dark:text-slate-500">{INDISPONIVEL}</span>
+                        ) : prazo.isVencido ? (
                           <span className="text-red-700 dark:text-red-400 font-bold underline decoration-red-400 underline-offset-2">
                             {prazo.dataLimiteFormatada}
                           </span>
@@ -246,15 +256,16 @@ export function ResgatesPage() {
 
                       {/* Situação do Prazo / Contagem Regressiva */}
                       <td className="px-4 py-3 whitespace-nowrap">
-                        <PrazoBadge
-                          statusPrazo={prazo.statusPrazo}
-                          diasRestantes={prazo.diasRestantes}
-                        />
+                        {prazo ? (
+                          <PrazoBadge statusPrazo={prazo.statusPrazo} diasRestantes={prazo.diasRestantes} />
+                        ) : (
+                          <span className="text-xs text-slate-500 dark:text-slate-400">Sem data de documentação</span>
+                        )}
                       </td>
 
                       {/* Quantidade de Herdeiros */}
                       <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums whitespace-nowrap">
-                        {proc.quantidadeHerdeiros}
+                        {formatarNumeroInteiro(proc.quantidadeHerdeiros)}
                       </td>
 
                       {/* Valor Total */}
@@ -286,7 +297,7 @@ export function ResgatesPage() {
             </span>
           </div>
           <div className="text-slate-400 dark:text-slate-500">
-            Base de referência do painel: {formatarData(dataReferenciaMock)}
+            Base de referência do painel: {formatarData(dataReferencia)}
           </div>
         </div>
       </div>

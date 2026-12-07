@@ -54,7 +54,7 @@ export function FilterBar({
               disabled={isLoadingCompetencias}
               className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-800 dark:text-slate-200 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-hidden"
             >
-              <option value="todas">Todos os períodos (6 meses)</option>
+              <option value="todas">Todos os períodos</option>
               {competenciasDisponiveis.map((item) => (
                 <option key={item.valor} value={item.valor}>
                   {item.rotulo}

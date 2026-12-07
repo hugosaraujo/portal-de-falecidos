@@ -6,6 +6,7 @@ import { formatarMoeda, formatarNumeroInteiro } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { KpiCard } from '../components/common/KpiCard';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { CalendarCheck, DollarSign, Users, PieChart } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -22,11 +23,13 @@ export function ConsolidacaoPage() {
   const { filtros } = useFiltros();
   const [dados, setDados] = useState<ConsolidacaoMensal[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [seriesOcultas, setSeriesOcultas] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
     getConsolidacaoMensal(filtros.competencia)
       .then((resultado) => {
@@ -36,8 +39,10 @@ export function ConsolidacaoPage() {
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar consolidação mensal:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -64,8 +69,12 @@ export function ConsolidacaoPage() {
         apropriado: acc.apropriado + item.valorApropriado,
         naoApropriado: acc.naoApropriado + item.valorNaoApropriado,
         total: acc.total + item.valorTotal,
+        semHerdeiros: acc.semHerdeiros + item.registrosIncompletos.quantidadeHerdeiros,
+        semApropriado: acc.semApropriado + item.registrosIncompletos.valorApropriado,
+        semNaoApropriado: acc.semNaoApropriado + item.registrosIncompletos.valorNaoApropriado,
+        semTotal: acc.semTotal + item.registrosIncompletos.valorTotal,
       }),
-      { resgates: 0, herdeiros: 0, apropriado: 0, naoApropriado: 0, total: 0 }
+      { resgates: 0, herdeiros: 0, apropriado: 0, naoApropriado: 0, total: 0, semHerdeiros: 0, semApropriado: 0, semNaoApropriado: 0, semTotal: 0 }
     );
   }, [dados]);
 
@@ -73,6 +82,8 @@ export function ConsolidacaoPage() {
     <div className="space-y-6">
       {/* Barra de Filtros: Apenas Período */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={false} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="consolidacao" />
 
       {/* Cards de Totais Acumulados */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -86,14 +97,18 @@ export function ConsolidacaoPage() {
         <KpiCard
           titulo="Total de Herdeiros Atendidos"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.herdeiros)}
-          subtitulo="Beneficiários habilitados"
+          subtitulo={totais.semHerdeiros > 0 ? `Soma parcial: ${formatarNumeroInteiro(totais.semHerdeiros)} processo(s) sem informação` : 'Beneficiários habilitados'}
           icone={<Users className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
         />
 
         <KpiCard
           titulo="Valor Total Apropriado"
           valor={isLoading ? '...' : formatarMoeda(totais.apropriado)}
-          subtitulo={`${totais.total > 0 ? ((totais.apropriado / totais.total) * 100).toFixed(1) : 0}% do total`}
+          subtitulo={
+            totais.semApropriado > 0
+              ? `Soma parcial: ${formatarNumeroInteiro(totais.semApropriado)} processo(s) sem valor apropriado`
+              : `${totais.total > 0 ? ((totais.apropriado / totais.total) * 100).toFixed(1) : 0}% do total`
+          }
           destaque="positivo"
           icone={<DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         />
@@ -101,7 +116,11 @@ export function ConsolidacaoPage() {
         <KpiCard
           titulo="Valor Total Consolidado"
           valor={isLoading ? '...' : formatarMoeda(totais.total)}
-          subtitulo={`Não apropriado: ${formatarMoeda(totais.naoApropriado)}`}
+          subtitulo={
+            totais.semTotal > 0
+              ? `Soma parcial: ${formatarNumeroInteiro(totais.semTotal)} processo(s) sem valor`
+              : `Não apropriado: ${formatarMoeda(totais.naoApropriado)}${totais.semNaoApropriado > 0 ? ' (parcial)' : ''}`
+          }
           icone={<PieChart className="w-5 h-5 text-slate-600 dark:text-slate-400" />}
         />
       </div>

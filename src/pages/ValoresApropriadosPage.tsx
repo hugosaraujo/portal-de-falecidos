@@ -6,6 +6,7 @@ import { formatarMoeda, formatarPercentual } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { KpiCard } from '../components/common/KpiCard';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { Coins, CheckCircle, Clock, PieChart } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -26,13 +27,15 @@ export function ValoresApropriadosPage() {
   const { filtros } = useFiltros();
   const [rubricas, setRubricas] = useState<ValorApropriadoRubrica[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
   const [seriesOcultas, setSeriesOcultas] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
-    getValoresApropriados()
+    getValoresApropriados(filtros.competencia)
       .then((resultado) => {
         if (montado) {
           setRubricas(resultado);
@@ -40,8 +43,11 @@ export function ValoresApropriadosPage() {
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar valores apropriados:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setRubricas([]);
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -71,25 +77,32 @@ export function ValoresApropriadosPage() {
 
   // Totais consolidados
   const totais = useMemo(() => {
-    const resgatado = rubricasOrdenadas.reduce((acc, r) => acc + r.valorResgatado, 0);
-    const restante = rubricasOrdenadas.reduce((acc, r) => acc + r.valorRestante, 0);
-    const total = resgatado + restante;
-    const percentual = total > 0 ? (resgatado / total) * 100 : 0;
+    // Totais só são definitivos quando todas as rubricas têm valor; caso contrário, null ou parcial.
+    const conhecidos = rubricasOrdenadas.filter((r) => r.valorResgatado !== null);
+    const resgatado = conhecidos.length > 0 ? conhecidos.reduce((acc, r) => acc + (r.valorResgatado ?? 0), 0) : null;
+    const resgatadoParcial = conhecidos.length > 0 && conhecidos.length < rubricasOrdenadas.length;
+    const todosRestantes = rubricasOrdenadas.length > 0 && rubricasOrdenadas.every((r) => r.valorRestante !== null);
+    const restante = todosRestantes ? rubricasOrdenadas.reduce((acc, r) => acc + (r.valorRestante ?? 0), 0) : null;
+    const total = resgatado !== null && restante !== null && !resgatadoParcial ? resgatado + restante : null;
+    const percentual = total !== null && total > 0 && resgatado !== null ? (resgatado / total) * 100 : null;
+    const semValor = rubricasOrdenadas.filter((r) => r.valorResgatado === null).map((r) => r.rubricaNome);
 
-    return { resgatado, restante, total, percentual };
+    return { resgatado, resgatadoParcial, semValor, restante, total, percentual };
   }, [rubricasOrdenadas]);
 
   return (
     <div className="space-y-6">
       {/* Barra de Filtros: Apenas Período */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={false} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="valores-apropriados" />
 
       {/* Cards de Totais por Rubrica */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           titulo="Total Já Resgatado"
           valor={isLoading ? '...' : formatarMoeda(totais.resgatado)}
-          subtitulo="Valores liquidados aos herdeiros"
+          subtitulo={totais.resgatadoParcial ? `Soma parcial: sem valor resgatado de ${totais.semValor.join(', ')}` : 'Valores liquidados aos herdeiros'}
           destaque="positivo"
           icone={<CheckCircle className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         />
@@ -97,21 +110,21 @@ export function ValoresApropriadosPage() {
         <KpiCard
           titulo="Saldo Restante a Resgatar"
           valor={isLoading ? '...' : formatarMoeda(totais.restante)}
-          subtitulo="Passivo remanescente dos falecidos"
+          subtitulo={totais.restante === null ? 'Não disponível: interpretação dos saldos pendente' : 'Passivo remanescente dos falecidos'}
           icone={<Clock className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
         />
 
         <KpiCard
           titulo="Patrimônio Total Mapeado"
           valor={isLoading ? '...' : formatarMoeda(totais.total)}
-          subtitulo="Soma total das rubricas contábeis"
+          subtitulo={totais.total === null ? 'Não disponível: interpretação dos saldos pendente' : 'Soma total das rubricas contábeis'}
           icone={<Coins className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
         />
 
         <KpiCard
           titulo="Taxa Global de Resgate"
           valor={isLoading ? '...' : formatarPercentual(totais.percentual)}
-          subtitulo="Percentual já resgatado do montante"
+          subtitulo={totais.percentual === null ? 'Não disponível: interpretação dos saldos pendente' : 'Percentual já resgatado do montante'}
           destaque="positivo"
           icone={<PieChart className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
         />
@@ -163,7 +176,7 @@ export function ValoresApropriadosPage() {
                       <div className="w-16 bg-slate-200 dark:bg-slate-700 rounded-full h-1.5 overflow-hidden" aria-hidden="true">
                         <div
                           className="h-full rounded-full bg-emerald-600 dark:bg-emerald-400"
-                          style={{ width: `${Math.min(rub.percentualResgatado, 100)}%` }}
+                          style={{ width: `${Math.min(rub.percentualResgatado ?? 0, 100)}%` }}
                         />
                       </div>
                     </div>
@@ -215,7 +228,7 @@ export function ValoresApropriadosPage() {
                 fontSize={11}
                 tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
               />
-              <Tooltip formatter={(val: any) => [formatarMoeda(Number(val)), '']} />
+              <Tooltip formatter={(val: any) => [formatarMoeda(val === null || val === undefined ? null : Number(val)), '']} />
               <Legend
                 onClick={alternarSerie}
                 wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}

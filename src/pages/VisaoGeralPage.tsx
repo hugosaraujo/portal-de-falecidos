@@ -6,6 +6,7 @@ import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../uti
 import { KpiCard } from '../components/common/KpiCard';
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
+import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { Users, DollarSign, HeartHandshake, ShieldAlert } from 'lucide-react';
 import {
   ResponsiveContainer,
@@ -26,6 +27,7 @@ export function VisaoGeralPage() {
   const [consolidacao, setConsolidacao] = useState<ConsolidacaoMensal[]>([]);
   const [resgates, setResgates] = useState<ProcessoResgate[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [erro, setErro] = useState<string | null>(null);
 
   // Estados de visibilidade das séries para alternância dinâmica via clique na legenda
   const [seriesOcultasLine, setSeriesOcultasLine] = useState<Record<string, boolean>>({});
@@ -34,6 +36,7 @@ export function VisaoGeralPage() {
   useEffect(() => {
     let montado = true;
     setIsLoading(true);
+    setErro(null);
 
     Promise.all([
       getIndicadoresVisaoGeral(filtros.competencia),
@@ -49,8 +52,10 @@ export function VisaoGeralPage() {
         }
       })
       .catch((err) => {
-        console.error('Erro ao carregar dados da Visão Geral:', err);
-        if (montado) setIsLoading(false);
+        if (montado) {
+          setErro(err instanceof Error ? err.message : 'Erro desconhecido.');
+          setIsLoading(false);
+        }
       });
 
     return () => {
@@ -85,28 +90,28 @@ export function VisaoGeralPage() {
       quantidade: resgates.filter((r) => r.status === 'em_analise').length,
       valor: resgates
         .filter((r) => r.status === 'em_analise')
-        .reduce((sum, r) => sum + r.valorTotal, 0),
+        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
     },
     {
       status: 'A pagar',
       quantidade: resgates.filter((r) => r.status === 'a_pagar').length,
       valor: resgates
         .filter((r) => r.status === 'a_pagar')
-        .reduce((sum, r) => sum + r.valorTotal, 0),
+        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
     },
     {
       status: 'Pago',
       quantidade: resgates.filter((r) => r.status === 'pago').length,
       valor: resgates
         .filter((r) => r.status === 'pago')
-        .reduce((sum, r) => sum + r.valorTotal, 0),
+        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
     },
     {
       status: 'Indeferido',
       quantidade: resgates.filter((r) => r.status === 'indeferido').length,
       valor: resgates
         .filter((r) => r.status === 'indeferido')
-        .reduce((sum, r) => sum + r.valorTotal, 0),
+        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
     },
   ];
 
@@ -114,30 +119,38 @@ export function VisaoGeralPage() {
     <div className="space-y-6">
       {/* Barra de Filtros Contextuais: Na Visão Geral, somente Período */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={false} />
+      <AvisoErro mensagem={erro} />
+      <AvisoLimitacoes modulo="visao-geral" />
 
       {/* Faixa de Indicadores de Topo (KPIs) */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <KpiCard
           titulo="Resgates no Período"
-          valor={isLoading ? '...' : String(indicadores?.totalResgatesPeriodo ?? 0)}
+          valor={isLoading ? '...' : formatarNumeroInteiro(indicadores?.totalResgatesPeriodo)}
           subtitulo="Processos registrados no período de competência"
           icone={<Users className="w-5 h-5" />}
         />
 
         <KpiCard
           titulo="Valor Total Resgatado"
-          valor={isLoading ? '...' : formatarMoeda(indicadores?.valorTotalResgatado ?? 0)}
-          subtitulo="Montante liquidado aos herdeiros"
+          valor={isLoading ? '...' : formatarMoeda(indicadores?.valorTotalResgatado)}
+          subtitulo={
+            indicadores && indicadores.resgatesPagosSemValor > 0
+              ? `Soma parcial: ${formatarNumeroInteiro(indicadores.resgatesPagosSemValor)} pago(s) sem valor informado`
+              : 'Montante liquidado aos herdeiros'
+          }
           destaque="positivo"
           icone={<DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
         />
 
         <KpiCard
           titulo="Orçamento Auxílio Funeral Usado"
-          valor={isLoading ? '...' : formatarPercentual(indicadores?.percentualAuxilioFuneralUsado ?? 0)}
-          subtitulo={`${formatarMoeda(indicadores?.realizadoAuxilioTotal ?? 0)} de ${formatarMoeda(
-            indicadores?.orcamentoAuxilioTotal ?? 0
-          )}`}
+          valor={isLoading ? '...' : formatarPercentual(indicadores?.percentualAuxilioFuneralUsado)}
+          subtitulo={
+            indicadores?.orcamentoAuxilioTotal == null
+              ? 'Não disponível: orçamento ausente na fonte'
+              : `${formatarMoeda(indicadores.realizadoAuxilioTotal)} de ${formatarMoeda(indicadores.orcamentoAuxilioTotal)}`
+          }
           destaque={
             (indicadores?.percentualAuxilioFuneralUsado ?? 0) > 90
               ? 'alerta'
@@ -151,9 +164,11 @@ export function VisaoGeralPage() {
           valor={
             isLoading
               ? '...'
-              : formatarPercentual(indicadores?.sinistrosPagosSobreAvisadosPercentual ?? 0)
+              : formatarPercentual(indicadores?.sinistrosPagosSobreAvisadosPercentual)
           }
-          subtitulo={`${indicadores?.sinistrosPagosQtd ?? 0} pagos / ${indicadores?.sinistrosAvisadosQtd ?? 0} avisados`}
+          subtitulo={`${formatarNumeroInteiro(indicadores?.sinistrosPagosQtd)} pagos / ${
+            indicadores?.sinistrosAvisadosQtd == null ? 'avisados não disponíveis' : `${formatarNumeroInteiro(indicadores.sinistrosAvisadosQtd)} avisados`
+          }`}
           icone={<ShieldAlert className="w-5 h-5" />}
         />
       </div>
