@@ -1,0 +1,84 @@
+{
+  "mensal": [
+    {
+      "competencia": "2024-05",
+      "mesRotulo": "Mai/2024",
+      "avisadosQtd": 34,
+      "avisadosValor": 1720000.00,
+      "pagosQtd": 29,
+      "pagosValor": 1465000.00,
+      "taxaLiquidacaoQtd": 85.29,
+      "taxaLiquidacaoValor": 85.17
+    },
+    {
+      "competencia": "2024-06",
+      "mesRotulo": "Jun/2024",
+      "avisadosQtd": 38,
+      "avisadosValor": 1940000.00,
+      "pagosQtd": 33,
+      "pagosValor": 1690000.00,
+      "taxaLiquidacaoQtd": 86.84,
+      "taxaLiquidacaoValor": 87.11
+    },
+    {
+      "competencia": "2024-07",
+      "mesRotulo": "Jul/2024",
+      "avisadosQtd": 35,
+      "avisadosValor": 1810000.00,
+      "pagosQtd": 30,
+      "pagosValor": 1540000.00,
+      "taxaLiquidacaoQtd": 85.71,
+      "taxaLiquidacaoValor": 85.08
+    },
+    {
+      "competencia": "2024-08",
+      "mesRotulo": "Ago/2024",
+      "avisadosQtd": 44,
+      "avisadosValor": 2280000.00,
+      "pagosQtd": 39,
+      "pagosValor": 2010000.00,
+      "taxaLiquidacaoQtd": 88.64,
+      "taxaLiquidacaoValor": 88.16
+    },
+    {
+      "competencia": "2024-09",
+      "mesRotulo": "Set/2024",
+      "avisadosQtd": 39,
+      "avisadosValor": 2050000.00,
+      "pagosQtd": 34,
+      "pagosValor": 1785000.00,
+      "taxaLiquidacaoQtd": 87.18,
+      "taxaLiquidacaoValor": 87.07
+    },
+    {
+      "competencia": "2024-10",
+      "mesRotulo": "Out/2024",
+      "avisadosQtd": 42,
+      "avisadosValor": 2190000.00,
+      "pagosQtd": 37,
+      "pagosValor": 1930000.00,
+      "taxaLiquidacaoQtd": 88.10,
+      "taxaLiquidacaoValor": 88.13
+    }
+  ],
+  "distribuicaoTipo": [
+    {
+      "tipo": "Prestamista",
+      "quantidade": 152,
+      "valor": 7760000.00,
+      "percentual": 65.5
+    },
+    {
+      "tipo": "FQM",
+      "quantidade": 61,
+      "valor": 3080000.00,
+      "percentual": 26.0
+    },
+    {
+      "tipo": "Sem cobertura",
+      "quantidade": 19,
+      "valor": 1010000.00,
+      "percentual": 8.5
+    }
+  ]
+}

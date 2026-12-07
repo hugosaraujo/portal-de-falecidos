@@ -1,0 +1,20 @@
+.aistudio/
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# Pastas e arquivos de dados reais (Regra inegociável de privacidade)
+dados-reais/
+dados_reais/
+planilhas/
+data/real/
+dados/
+*.xlsx
+*.xls
+*.csv
+referencia/

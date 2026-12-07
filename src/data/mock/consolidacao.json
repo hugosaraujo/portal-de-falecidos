@@ -1,0 +1,56 @@
+[
+  {
+    "competencia": "2024-05",
+    "mesRotulo": "Mai/2024",
+    "quantidadeResgates": 28,
+    "quantidadeHerdeiros": 64,
+    "valorApropriado": 1420500.00,
+    "valorNaoApropriado": 380200.00,
+    "valorTotal": 1800700.00
+  },
+  {
+    "competencia": "2024-06",
+    "mesRotulo": "Jun/2024",
+    "quantidadeResgates": 34,
+    "quantidadeHerdeiros": 78,
+    "valorApropriado": 1680300.00,
+    "valorNaoApropriado": 415400.00,
+    "valorTotal": 2095700.00
+  },
+  {
+    "competencia": "2024-07",
+    "mesRotulo": "Jul/2024",
+    "quantidadeResgates": 31,
+    "quantidadeHerdeiros": 71,
+    "valorApropriado": 1550900.00,
+    "valorNaoApropriado": 395100.00,
+    "valorTotal": 1946000.00
+  },
+  {
+    "competencia": "2024-08",
+    "mesRotulo": "Ago/2024",
+    "quantidadeResgates": 40,
+    "quantidadeHerdeiros": 92,
+    "valorApropriado": 1920800.00,
+    "valorNaoApropriado": 510000.00,
+    "valorTotal": 2430800.00
+  },
+  {
+    "competencia": "2024-09",
+    "mesRotulo": "Set/2024",
+    "quantidadeResgates": 36,
+    "quantidadeHerdeiros": 83,
+    "valorApropriado": 1780400.00,
+    "valorNaoApropriado": 440200.00,
+    "valorTotal": 2220600.00
+  },
+  {
+    "competencia": "2024-10",
+    "mesRotulo": "Out/2024",
+    "quantidadeResgates": 38,
+    "quantidadeHerdeiros": 89,
+    "valorApropriado": 1860000.00,
+    "valorNaoApropriado": 465000.00,
+    "valorTotal": 2325000.00
+  }
+]

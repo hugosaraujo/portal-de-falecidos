@@ -1,0 +1,56 @@
+[
+  {
+    "competencia": "2024-05",
+    "mesRotulo": "Mai/2024",
+    "orcado": 160000.00,
+    "realizado": 128500.00,
+    "saldo": 31500.00,
+    "percentualUtilizado": 80.31,
+    "quantidadeBeneficios": 26
+  },
+  {
+    "competencia": "2024-06",
+    "mesRotulo": "Jun/2024",
+    "orcado": 160000.00,
+    "realizado": 145000.00,
+    "saldo": 15000.00,
+    "percentualUtilizado": 90.63,
+    "quantidadeBeneficios": 29
+  },
+  {
+    "competencia": "2024-07",
+    "mesRotulo": "Jul/2024",
+    "orcado": 160000.00,
+    "realizado": 135000.00,
+    "saldo": 25000.00,
+    "percentualUtilizado": 84.38,
+    "quantidadeBeneficios": 27
+  },
+  {
+    "competencia": "2024-08",
+    "mesRotulo": "Ago/2024",
+    "orcado": 170000.00,
+    "realizado": 162500.00,
+    "saldo": 7500.00,
+    "percentualUtilizado": 95.59,
+    "quantidadeBeneficios": 33
+  },
+  {
+    "competencia": "2024-09",
+    "mesRotulo": "Set/2024",
+    "orcado": 170000.00,
+    "realizado": 148000.00,
+    "saldo": 22000.00,
+    "percentualUtilizado": 87.06,
+    "quantidadeBeneficios": 30
+  },
+  {
+    "competencia": "2024-10",
+    "mesRotulo": "Out/2024",
+    "orcado": 170000.00,
+    "realizado": 155000.00,
+    "saldo": 15000.00,
+    "percentualUtilizado": 91.18,
+    "quantidadeBeneficios": 31
+  }
+]

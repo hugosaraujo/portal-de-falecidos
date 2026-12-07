@@ -1,0 +1,42 @@
+[
+  {
+    "rubricaId": "cotas",
+    "rubricaNome": "Cotas",
+    "valorResgatado": 4250000.00,
+    "valorRestante": 530000.00,
+    "valorTotal": 4780000.00,
+    "percentualResgatado": 88.91
+  },
+  {
+    "rubricaId": "sobras",
+    "rubricaNome": "Sobras",
+    "valorResgatado": 810000.00,
+    "valorRestante": 95000.00,
+    "valorTotal": 905000.00,
+    "percentualResgatado": 89.50
+  },
+  {
+    "rubricaId": "dap",
+    "rubricaNome": "DAP",
+    "valorResgatado": 2340000.00,
+    "valorRestante": 340000.00,
+    "valorTotal": 2680000.00,
+    "percentualResgatado": 87.31
+  },
+  {
+    "rubricaId": "rdc",
+    "rubricaNome": "RDC",
+    "valorResgatado": 1820000.00,
+    "valorRestante": 210000.00,
+    "valorTotal": 2030000.00,
+    "percentualResgatado": 89.66
+  },
+  {
+    "rubricaId": "rendimentos",
+    "rubricaNome": "Rendimentos",
+    "valorResgatado": 560000.00,
+    "valorRestante": 52000.00,
+    "valorTotal": 612000.00,
+    "percentualResgatado": 91.50
+  }
+]

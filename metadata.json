@@ -1,0 +1,6 @@
+{
+  "name": "Portal de Gerenciamento de Associados Falecidos",
+  "description": "Painéis analíticos de acompanhamento de processos de associados falecidos da GECOR/COADM Cooperforte.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
