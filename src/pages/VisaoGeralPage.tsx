@@ -3,6 +3,7 @@ import { useFiltros } from '../contexts/FilterContext';
 import { getIndicadoresVisaoGeral, getConsolidacaoMensal, getResgates } from '../services/dataService';
 import { IndicadoresVisaoGeral, ConsolidacaoMensal, ProcessoResgate } from '../types/domain';
 import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../utils/formatters';
+import { calcularPercentual } from '../utils/calculations';
 import { KpiCard } from '../components/common/KpiCard';
 import { FilterBar } from '../components/common/FilterBar';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
@@ -21,6 +22,46 @@ import {
   Line,
 } from 'recharts';
 
+type CampoAgregado = 'valorTotal' | 'valorApropriado' | 'quantidadeHerdeiros';
+
+const seriesValores = [
+  { chave: 'valorTotal', nome: 'Valor Total', cor: '#0284c7' },
+  { chave: 'valorApropriado', nome: 'Valor Apropriado', cor: '#16a34a' },
+] as const;
+
+function indiceMes(competencia: string) {
+  const [ano, mes] = competencia.split('-').map(Number);
+  return ano * 12 + mes - 1;
+}
+
+function agruparAnos(meses: ConsolidacaoMensal[]) {
+  const anos = new Map<string, ConsolidacaoMensal>();
+  for (const mes of meses) {
+    const ano = mes.competencia.slice(0, 4);
+    const acumulado = anos.get(ano);
+    if (!acumulado) {
+      anos.set(ano, { ...mes, mesRotulo: ano, registrosIncompletos: { ...mes.registrosIncompletos } });
+      continue;
+    }
+    acumulado.quantidadeResgates += mes.quantidadeResgates;
+    for (const campo of ['quantidadeHerdeiros', 'valorTotal', 'valorApropriado', 'valorNaoApropriado'] as const) {
+      acumulado[campo] += mes[campo];
+      acumulado.registrosIncompletos[campo] += mes.registrosIncompletos[campo];
+    }
+  }
+  return [...anos.values()];
+}
+
+function valorDisponivel(item: ConsolidacaoMensal, campo: CampoAgregado) {
+  return item.registrosIncompletos[campo] === item.quantidadeResgates ? null : item[campo];
+}
+
+function formatarAgregado(item: ConsolidacaoMensal, campo: CampoAgregado, formatar: (valor: number | null) => string) {
+  const valor = valorDisponivel(item, campo);
+  const parcial = valor !== null && item.registrosIncompletos[campo] > 0;
+  return `${formatar(valor)}${parcial ? ' (soma parcial)' : ''}`;
+}
+
 export function VisaoGeralPage() {
   const { filtros } = useFiltros();
   const [indicadores, setIndicadores] = useState<IndicadoresVisaoGeral | null>(null);
@@ -30,8 +71,8 @@ export function VisaoGeralPage() {
   const [erro, setErro] = useState<string | null>(null);
 
   // Estados de visibilidade das séries para alternância dinâmica via clique na legenda
-  const [seriesOcultasLine, setSeriesOcultasLine] = useState<Record<string, boolean>>({});
-  const [seriesOcultasBar, setSeriesOcultasBar] = useState<Record<string, boolean>>({});
+  const [seriesOcultas, setSeriesOcultas] = useState<Record<string, boolean>>({});
+  const [periodo, setPeriodo] = useState('12');
 
   useEffect(() => {
     let montado = true;
@@ -63,57 +104,44 @@ export function VisaoGeralPage() {
     };
   }, [filtros.competencia]);
 
-  const alternarSerieLine = (entry: any) => {
+  const alternarSerie = (entry: any) => {
     const chave = entry?.dataKey;
     if (chave) {
-      setSeriesOcultasLine((prev) => ({
+      setSeriesOcultas((prev) => ({
         ...prev,
         [chave]: !prev[chave],
       }));
     }
   };
 
-  const alternarSerieBar = (entry: any) => {
-    const chave = entry?.dataKey;
-    if (chave) {
-      setSeriesOcultasBar((prev) => ({
-        ...prev,
-        [chave]: !prev[chave],
-      }));
-    }
-  };
+  const disponivel = !isLoading && erro === null;
+  const anual = periodo === 'anual';
+  const meses = disponivel ? consolidacao : [];
+  const ultimaCompetencia = meses[meses.length - 1]?.competencia;
+  const dadosEvolucao = anual ? agruparAnos(meses) : meses.filter(
+    ({ competencia }) => indiceMes(ultimaCompetencia) - indiceMes(competencia) < Number(periodo),
+  );
+  const dadosGrafico = dadosEvolucao.map((item) => ({
+    ...item,
+    valorTotal: valorDisponivel(item, 'valorTotal'),
+    valorApropriado: valorDisponivel(item, 'valorApropriado'),
+  }));
 
-  // Contagem de processos por status para visualização
   const contagemStatus = [
-    {
-      status: 'Em análise',
-      quantidade: resgates.filter((r) => r.status === 'em_analise').length,
-      valor: resgates
-        .filter((r) => r.status === 'em_analise')
-        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
-    },
-    {
-      status: 'A pagar',
-      quantidade: resgates.filter((r) => r.status === 'a_pagar').length,
-      valor: resgates
-        .filter((r) => r.status === 'a_pagar')
-        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
-    },
-    {
-      status: 'Pago',
-      quantidade: resgates.filter((r) => r.status === 'pago').length,
-      valor: resgates
-        .filter((r) => r.status === 'pago')
-        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
-    },
-    {
-      status: 'Indeferido',
-      quantidade: resgates.filter((r) => r.status === 'indeferido').length,
-      valor: resgates
-        .filter((r) => r.status === 'indeferido')
-        .reduce((sum, r) => sum + (r.valorTotal ?? 0), 0),
-    },
-  ];
+    { chave: 'em_analise', rotulo: 'Em análise', classeCor: 'bg-amber-700 dark:bg-amber-400', constaNaFonte: false },
+    { chave: 'a_pagar', rotulo: 'A pagar', classeCor: 'bg-sky-700 dark:bg-sky-400', constaNaFonte: false },
+    { chave: 'pago', rotulo: 'Pago', classeCor: 'bg-blue-900 dark:bg-blue-300', constaNaFonte: true },
+    { chave: 'indeferido', rotulo: 'Indeferido', classeCor: 'bg-rose-700 dark:bg-rose-400', constaNaFonte: true },
+  ].map(({ chave, rotulo, classeCor, constaNaFonte }) => {
+    const contagem = resgates.filter((resgate) => resgate.status === chave).length;
+    const quantidade = disponivel && (constaNaFonte || contagem > 0) ? contagem : null;
+    const percentual = quantidade !== null && resgates.length > 0
+      ? calcularPercentual(quantidade, resgates.length)
+      : null;
+    return { rotulo, classeCor, quantidade, percentual };
+  });
+
+  const GraficoValores = anual ? BarChart : LineChart;
 
   return (
     <div className="space-y-6">
@@ -176,127 +204,127 @@ export function VisaoGeralPage() {
       {/* Gráficos com Alternância Acessível para Tabela Semântica */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gráfico 1: Evolução de Valores Consolidados */}
-        <AccessibleChartWrapper<ConsolidacaoMensal>
-          titulo="Evolução Mensal de Valores"
+        <AccessibleChartWrapper
+          titulo={anual ? 'Evolução Anual de Valores' : 'Evolução Mensal de Valores'}
           subtitulo="Comparativo de valores apropriados e totais por competência"
-          descricaoAcessivel="Gráfico de linhas demonstrando a evolução de valores apropriados e valor total consolidado ao longo dos meses."
-          dadosTabela={consolidacao}
-          colunas={[
-            { header: 'Competência', accessor: (item) => item.mesRotulo },
-            { header: 'Resgates', accessor: (item) => formatarNumeroInteiro(item.quantidadeResgates), align: 'right' },
-            { header: 'Herdeiros', accessor: (item) => formatarNumeroInteiro(item.quantidadeHerdeiros), align: 'right' },
-            { header: 'Valor Apropriado', accessor: (item) => formatarMoeda(item.valorApropriado), align: 'right' },
-            { header: 'Valor Total', accessor: (item) => formatarMoeda(item.valorTotal), align: 'right' },
-          ]}
-          chartNode={
-            <ResponsiveContainer width="100%" height={320}>
-              <LineChart data={consolidacao} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="mesRotulo" stroke="#64748b" fontSize={11} />
-                <YAxis
-                  stroke="#64748b"
-                  fontSize={11}
-                  tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
-                />
-                <Tooltip
-                  formatter={(val: any) => [formatarMoeda(Number(val)), '']}
-                  labelStyle={{ color: '#0f172a' }}
-                />
-                <Legend
-                  onClick={alternarSerieLine}
-                  wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
-                  formatter={(value, entry: any) => {
-                    const isHidden = seriesOcultasLine[entry.dataKey];
-                    return (
-                      <span
-                        style={{
-                          color: isHidden ? '#94a3b8' : undefined,
-                          textDecoration: isHidden ? 'line-through' : 'none',
-                          cursor: 'pointer',
-                        }}
-                        title="Clique para alternar visibilidade"
-                      >
-                        {value}
-                      </span>
-                    );
-                  }}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="valorTotal"
-                  name="Valor Total"
-                  stroke="#0284c7"
-                  strokeWidth={2.5}
-                  dot={{ r: 4 }}
-                  hide={!!seriesOcultasLine['valorTotal']}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="valorApropriado"
-                  name="Valor Apropriado"
-                  stroke="#16a34a"
-                  strokeWidth={2}
-                  strokeDasharray="4 4"
-                  dot={{ r: 3 }}
-                  hide={!!seriesOcultasLine['valorApropriado']}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+          descricaoAcessivel={anual
+            ? 'Gráfico de colunas com valores consolidados por ano de competência.'
+            : 'Gráfico de linhas com valores consolidados por mês de competência.'}
+          controles={
+            <label className="inline-flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              Período da evolução
+              <select
+                value={periodo}
+                onChange={(event) => setPeriodo(event.target.value)}
+                className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus-visible:ring-2 focus-visible:ring-blue-600"
+              >
+                <option value="6">Últimos 6 meses</option>
+                <option value="12">Últimos 12 meses</option>
+                <option value="anual">Histórico anual</option>
+              </select>
+            </label>
           }
+          dadosTabela={dadosEvolucao}
+          colunas={[
+            { header: anual ? 'Ano' : 'Competência', accessor: (item) => item.mesRotulo },
+            { header: 'Resgates', accessor: (item) => formatarNumeroInteiro(item.quantidadeResgates), align: 'right' },
+            { header: 'Herdeiros', accessor: (item) => formatarAgregado(item, 'quantidadeHerdeiros', formatarNumeroInteiro), align: 'right' },
+            { header: 'Valor Apropriado', accessor: (item) => formatarAgregado(item, 'valorApropriado', formatarMoeda), align: 'right' },
+            { header: 'Valor Total', accessor: (item) => formatarAgregado(item, 'valorTotal', formatarMoeda), align: 'right' },
+          ]}
+          chartNode={dadosGrafico.length === 0 ? (
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {isLoading ? 'Carregando dados…' : 'Nenhum dado disponível no período selecionado.'}
+            </p>
+          ) : (
+            <>
+              <ResponsiveContainer width="100%" height={320}>
+                <GraficoValores data={dadosGrafico} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
+                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+                    <XAxis dataKey="mesRotulo" stroke="#64748b" fontSize={11} />
+                    <YAxis
+                      stroke="#64748b"
+                      fontSize={11}
+                      tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
+                    />
+                    <Tooltip
+                      formatter={(_valor, nome, entrada) => {
+                        const campo = entrada.dataKey as CampoAgregado;
+                        const item = entrada.payload as ConsolidacaoMensal;
+                        return [formatarAgregado(item, campo, formatarMoeda), nome];
+                      }}
+                      labelStyle={{ color: '#0f172a' }}
+                    />
+                    <Legend
+                      onClick={alternarSerie}
+                      wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
+                      formatter={(value, entry: any) => {
+                        const isHidden = seriesOcultas[entry.dataKey];
+                        return (
+                          <span
+                            style={{
+                              color: isHidden ? '#94a3b8' : undefined,
+                              textDecoration: isHidden ? 'line-through' : 'none',
+                              cursor: 'pointer',
+                            }}
+                            title="Clique para alternar visibilidade"
+                          >
+                            {value}
+                          </span>
+                        );
+                      }}
+                    />
+                  {seriesValores.map(({ chave, nome, cor }) => anual ? (
+                    <Bar key={chave} dataKey={chave} name={nome} fill={cor}
+                      radius={[4, 4, 0, 0]} hide={!!seriesOcultas[chave]} />
+                  ) : (
+                    <Line key={chave} dataKey={chave} name={nome} stroke={cor} strokeWidth={2}
+                      strokeDasharray={chave === 'valorApropriado' ? '4 4' : undefined}
+                      dot={{ r: 3 }} hide={!!seriesOcultas[chave]} />
+                  ))}
+                </GraficoValores>
+              </ResponsiveContainer>
+              {dadosEvolucao.some((item) => seriesValores.some(({ chave }) => item.registrosIncompletos[chave] > 0)) && (
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Há registros sem valor informado. Consulte a tabela para identificar somas parciais e valores indisponíveis.
+                </p>
+              )}
+            </>
+          )}
         />
 
-        {/* Gráfico 2: Processos por Status no Período */}
-        <AccessibleChartWrapper<{ status: string; quantidade: number; valor: number }>
+        <AccessibleChartWrapper
           titulo="Processos por Status"
-          subtitulo="Distribuição da quantidade e valor total por situação na esteira"
-          descricaoAcessivel="Gráfico de barras apresentando o volume de processos divididos por status: em análise, a pagar, pago e indeferido."
+          subtitulo="Percentuais sobre os resgates do período. — indica informação indisponível."
+          descricaoAcessivel="Barra proporcional com quantidade e percentual de processos por status."
+          alturaGrafico={0}
           dadosTabela={contagemStatus}
           colunas={[
-            { header: 'Status', accessor: (item) => item.status },
+            { header: 'Status', accessor: (item) => item.rotulo },
             { header: 'Quantidade', accessor: (item) => formatarNumeroInteiro(item.quantidade), align: 'right' },
-            { header: 'Valor Total', accessor: (item) => formatarMoeda(item.valor), align: 'right' },
+            { header: 'Percentual', accessor: (item) => formatarPercentual(item.percentual), align: 'right' },
           ]}
           chartNode={
-            <ResponsiveContainer width="100%" height={320}>
-              <BarChart data={contagemStatus} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="status" stroke="#64748b" fontSize={11} />
-                <YAxis stroke="#64748b" fontSize={11} />
-                <Tooltip
-                  formatter={(val: any, name: any) => [
-                    name === 'Quantidade' ? formatarNumeroInteiro(Number(val)) : formatarMoeda(Number(val)),
-                    name,
-                  ]}
-                  labelStyle={{ color: '#0f172a' }}
-                />
-                <Legend
-                  onClick={alternarSerieBar}
-                  wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
-                  formatter={(value, entry: any) => {
-                    const isHidden = seriesOcultasBar[entry.dataKey];
-                    return (
-                      <span
-                        style={{
-                          color: isHidden ? '#94a3b8' : undefined,
-                          textDecoration: isHidden ? 'line-through' : 'none',
-                          cursor: 'pointer',
-                        }}
-                        title="Clique para alternar visibilidade"
-                      >
-                        {value}
-                      </span>
-                    );
-                  }}
-                />
-                <Bar
-                  dataKey="quantidade"
-                  name="Quantidade"
-                  fill="#0f3d64"
-                  radius={[4, 4, 0, 0]}
-                  hide={!!seriesOcultasBar['quantidade']}
-                />
-              </BarChart>
-            </ResponsiveContainer>
+            <>
+              <div aria-hidden="true" className="flex h-5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800 ring-1 ring-slate-500 dark:ring-slate-400">
+                {contagemStatus.map(({ rotulo, quantidade, classeCor }) => quantidade ? (
+                  <span key={rotulo} className={classeCor} style={{ width: `${quantidade / resgates.length * 100}%` }} />
+                ) : null)}
+              </div>
+              <ul className="mt-4 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+                {contagemStatus.map(({ rotulo, quantidade, percentual, classeCor }) => (
+                  <li key={rotulo} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    <span className="inline-flex items-center gap-2">
+                      <span aria-hidden="true" className={`size-2.5 rounded-full ${classeCor}`} />
+                      {rotulo}
+                    </span>
+                    <span className="tabular-nums text-slate-900 dark:text-slate-100">
+                      {formatarNumeroInteiro(quantidade)} · {formatarPercentual(percentual)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
           }
         />
       </div>

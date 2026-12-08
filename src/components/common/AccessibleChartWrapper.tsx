@@ -19,6 +19,7 @@ interface AccessibleChartWrapperProps<T> {
   titulo: string;
   subtitulo?: string;
   chartNode: ReactNode;
+  controles?: ReactNode;
   dadosTabela: T[];
   colunas: ColumnDef<T>[];
   descricaoAcessivel: string;
@@ -29,6 +30,7 @@ export function AccessibleChartWrapper<T>({
   titulo,
   subtitulo,
   chartNode,
+  controles,
   dadosTabela,
   colunas,
   descricaoAcessivel,
@@ -37,7 +39,7 @@ export function AccessibleChartWrapper<T>({
   const [modoVisualizacao, setModoVisualizacao] = useState<'grafico' | 'tabela'>('grafico');
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm transition-colors">
+    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl min-w-0 p-5 shadow-sm transition-colors">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
         <div>
           <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
@@ -85,6 +87,7 @@ export function AccessibleChartWrapper<T>({
       </div>
 
       <div className="pt-4">
+        {controles && <div className="mb-4">{controles}</div>}
         {modoVisualizacao === 'grafico' ? (
           <div>
             <div
@@ -132,16 +135,20 @@ export function AccessibleChartWrapper<T>({
                       key={rowIdx}
                       className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
                     >
-                      {colunas.map((col, colIdx) => (
-                        <td
-                          key={colIdx}
-                          className={`px-3 py-2.5 text-xs text-slate-800 dark:text-slate-200 tabular-nums ${
-                            col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
-                          }`}
-                        >
-                          {col.accessor(item)}
-                        </td>
-                      ))}
+                      {colunas.map((col, colIdx) => {
+                        const Celula = colIdx === 0 ? 'th' : 'td';
+                        return (
+                          <Celula
+                            scope={colIdx === 0 ? 'row' : undefined}
+                            key={colIdx}
+                            className={`px-3 py-2.5 text-xs text-slate-800 dark:text-slate-200 tabular-nums font-normal ${
+                              col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
+                            }`}
+                          >
+                            {col.accessor(item)}
+                          </Celula>
+                        );
+                      })}
                     </tr>
                   ))
                 )}
