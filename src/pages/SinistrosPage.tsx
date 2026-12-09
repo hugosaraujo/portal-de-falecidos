@@ -66,7 +66,7 @@ export function SinistrosPage() {
     };
   }, [filtros.competencia, filtros.tipo]);
 
-  // Alternador da legenda de barras (avisadosValor vs pagosValor)
+  // Alternador da legenda de barras
   const alternarSerieBar = (entry: any) => {
     const chave = entry?.dataKey;
     if (chave) {
@@ -118,7 +118,7 @@ export function SinistrosPage() {
   return (
     <div className="space-y-6">
       {/* Filtros Contextuais: Na tela de Sinistros, Período e Cobertura são exibidos */}
-      <FilterBar showCompetencia={true} showStatus={false} showTipo={true} />
+      <FilterBar showCompetencia showTipo competencias={dados?.competencias} />
       <AvisoErro mensagem={erro} />
       <AvisoLimitacoes modulo="sinistros" />
 
@@ -127,7 +127,7 @@ export function SinistrosPage() {
         <KpiCard
           titulo="Sinistros Avisados"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.avisadosQtd)}
-          subtitulo={totais.avisadosQtd === null ? 'Não disponível: data de aviso ausente na fonte' : `Valor avisado: ${formatarMoeda(totais.avisadosValor)}`}
+          subtitulo="Valor avisado pendente de validação"
           icone={<AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
         />
 
@@ -142,14 +142,14 @@ export function SinistrosPage() {
         <KpiCard
           titulo="Taxa de Liquidação (Quantidade)"
           valor={isLoading ? '...' : formatarPercentual(totais.taxaQtd)}
-          subtitulo={totais.taxaQtd === null ? 'Não disponível: depende dos avisados' : 'Pagos sobre avisados no período'}
+          subtitulo={totais.taxaQtd === null ? 'Indisponível sem avisos no período' : 'Pagos sobre avisados no período'}
           icone={<Percent className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
         />
 
         <KpiCard
           titulo="Taxa de Liquidação (Financeiro)"
           valor={isLoading ? '...' : formatarPercentual(totais.taxaValor)}
-          subtitulo={totais.taxaValor === null ? 'Não disponível: depende dos avisados' : 'Montante pago sobre avisado'}
+          subtitulo={totais.taxaValor === null ? 'Valor avisado pendente de validação' : 'Montante pago sobre avisado'}
           destaque="positivo"
           icone={<ShieldAlert className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
         />
@@ -159,9 +159,9 @@ export function SinistrosPage() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Gráfico 1: Avisos x Pagamentos por Mês */}
         <AccessibleChartWrapper<SinistroMensal>
-          titulo="Avisos vs. Pagamentos por Mês"
-          subtitulo="Comparativo de volume financeiro avisado versus liquidado"
-          descricaoAcessivel="Gráfico de colunas comparando o valor financeiro de sinistros avisados e sinistros pagos mês a mês."
+          titulo="Avisos, pagamentos e ressarcimentos por mês"
+          subtitulo="Quantidade de avisos e valores pagos e recebidos pela cooperativa"
+          descricaoAcessivel="Gráfico mensal com a quantidade de avisos no eixo esquerdo e os valores pagos e ressarcidos no eixo direito."
           dadosTabela={dados?.mensal ?? []}
           colunas={[
             { header: 'Competência', accessor: (m) => m.mesRotulo },
@@ -169,7 +169,10 @@ export function SinistrosPage() {
             { header: 'Avisados (R$)', accessor: (m) => formatarMoeda(m.avisadosValor), align: 'right' },
             { header: 'Pagos (Qtd)', accessor: (m) => formatarNumeroInteiro(m.pagosQtd), align: 'right' },
             { header: 'Pagos (R$)', accessor: (m) => formatarMoeda(m.pagosValor), align: 'right' },
-            { header: '% Liquidado', accessor: (m) => formatarPercentual(m.taxaLiquidacaoValor), align: 'right' },
+            { header: 'Ressarcidos (Qtd)', accessor: (m) => formatarNumeroInteiro(m.ressarcidosQtd), align: 'right' },
+            { header: 'Ressarcidos (R$)', accessor: (m) => formatarMoeda(m.ressarcidosValor), align: 'right' },
+            { header: '% Liquidado (Qtd)', accessor: (m) => formatarPercentual(m.taxaLiquidacaoQtd), align: 'right' },
+            { header: '% Liquidado (R$)', accessor: (m) => formatarPercentual(m.taxaLiquidacaoValor), align: 'right' },
           ]}
           chartNode={
             <ResponsiveContainer width="100%" height={320}>
@@ -179,9 +182,12 @@ export function SinistrosPage() {
                 <YAxis
                   stroke="#64748b"
                   fontSize={11}
-                  tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
+                  tickFormatter={formatarMoeda}
                 />
-                <Tooltip formatter={(val: any) => [formatarMoeda(Number(val)), '']} />
+                <Tooltip formatter={(valor, nome, item) => [
+                  item.dataKey === 'avisadosQtd' ? formatarNumeroInteiro(Number(valor)) : formatarMoeda(Number(valor)),
+                  nome,
+                ]} />
                 <Legend
                   onClick={alternarSerieBar}
                   wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
@@ -206,14 +212,23 @@ export function SinistrosPage() {
                   name="Avisados (R$)"
                   fill="#94a3b8"
                   radius={[3, 3, 0, 0]}
-                  hide={!!seriesOcultasBar['avisadosValor']}
+                  hide={!!seriesOcultasBar['avisadosQtd']}
                 />
                 <Bar
+                  yAxisId="valor"
                   dataKey="pagosValor"
                   name="Pagos (R$)"
                   fill="#0f3d64"
                   radius={[3, 3, 0, 0]}
                   hide={!!seriesOcultasBar['pagosValor']}
+                />
+                <Bar
+                  yAxisId="valor"
+                  dataKey="ressarcidosValor"
+                  name="Ressarcidos (R$)"
+                  fill="#047857"
+                  radius={[3, 3, 0, 0]}
+                  hide={!!seriesOcultasBar['ressarcidosValor']}
                 />
               </BarChart>
             </ResponsiveContainer>
@@ -225,7 +240,7 @@ export function SinistrosPage() {
           titulo="Distribuição por Modalidade de Cobertura"
           subtitulo={`Sinistros pagos por modalidade (clique na legenda para alternar fatias)${
             totais.semCoberturaQtd !== null
-              ? `. Fora da distribuição: Sem cobertura ${formatarNumeroInteiro(totais.semCoberturaQtd)} · Ressarcidos ${formatarNumeroInteiro(totais.ressarcidosQtd)} (${formatarMoeda(totais.ressarcidosValor)})`
+              ? `. Sem cobertura ${formatarNumeroInteiro(totais.semCoberturaQtd)} · Ressarcidos à cooperativa ${formatarNumeroInteiro(totais.ressarcidosQtd)} (${formatarMoeda(totais.ressarcidosValor)})`
               : ''
           }`}
           descricaoAcessivel="Gráfico demonstrando a distribuição dos sinistros pagos por modalidade: Prestamista e FQM."
@@ -305,13 +320,13 @@ export function SinistrosPage() {
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Demonstrativo Consolidado de Avisos e Pagamentos de Sinistros
+            Demonstrativo Mensal de Sinistros
           </h2>
         </div>
 
         <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm border-collapse" aria-label="Avisos e Pagamentos de Sinistros">
-            <caption className="sr-only">Demonstrativo mensal detalhado de sinistros avisados versus pagos</caption>
+          <table className="w-full text-left text-sm border-collapse" aria-label="Avisos, pagamentos e ressarcimentos de sinistros">
+            <caption className="sr-only">Demonstrativo mensal de avisos, pagamentos e ressarcimentos</caption>
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40 text-xs font-semibold text-slate-600 dark:text-slate-400">
                 <th scope="col" className="px-4 py-3">Competência</th>
@@ -319,6 +334,8 @@ export function SinistrosPage() {
                 <th scope="col" className="px-4 py-3 text-right">Avisos (Valor R$)</th>
                 <th scope="col" className="px-4 py-3 text-right">Pagos (Qtd)</th>
                 <th scope="col" className="px-4 py-3 text-right">Pagos (Valor R$)</th>
+                <th scope="col" className="px-4 py-3 text-right">Ressarcidos (Qtd)</th>
+                <th scope="col" className="px-4 py-3 text-right">Ressarcidos (R$)</th>
                 <th scope="col" className="px-4 py-3 text-right">Taxa Liquidação (Qtd)</th>
                 <th scope="col" className="px-4 py-3 text-right font-bold">Taxa Liquidação (R$)</th>
               </tr>
@@ -326,8 +343,8 @@ export function SinistrosPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {(dados?.mensal ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
-                    Série mensal não disponível: o critério de competência de Sinistros ainda não foi validado.
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                    {isLoading ? 'Carregando sinistros…' : 'Nenhum registro mensal para os filtros selecionados.'}
                   </td>
                 </tr>
               )}
@@ -364,6 +381,8 @@ export function SinistrosPage() {
                 <td className="px-4 py-3 text-right tabular-nums">{formatarMoeda(totais.avisadosValor)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">{formatarNumeroInteiro(totais.pagosQtd)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">{formatarMoeda(totais.pagosValor)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatarNumeroInteiro(totais.ressarcidosQtd)}</td>
+                <td className="px-4 py-3 text-right tabular-nums">{formatarMoeda(totais.ressarcidosValor)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarPercentual(totais.taxaQtd)}</td>
                 <td className="px-4 py-3 text-right tabular-nums text-blue-700 dark:text-blue-400 font-bold">{formatarPercentual(totais.taxaValor)}</td>
               </tr>

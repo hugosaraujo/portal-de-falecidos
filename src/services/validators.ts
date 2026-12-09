@@ -184,6 +184,10 @@ export function validateSinistros(data: unknown): SinistrosDados {
       pagosValor: numeroOuNulo(m, 'pagosValor', ctx),
       taxaLiquidacaoQtd: numeroOuNulo(m, 'taxaLiquidacaoQtd', ctx),
       taxaLiquidacaoValor: numeroOuNulo(m, 'taxaLiquidacaoValor', ctx),
+      pagosSemValor: numeroOuNulo(m, 'pagosSemValor', ctx),
+      semCoberturaQtd: numeroOuNulo(m, 'semCoberturaQtd', ctx),
+      ressarcidosQtd: numeroOuNulo(m, 'ressarcidosQtd', ctx),
+      ressarcidosValor: numeroOuNulo(m, 'ressarcidosValor', ctx),
     };
   });
   const distribuicaoTipo: SinistroDistribuicao[] = lista(o.distribuicaoTipo, 'sinistros.distribuicaoTipo').map((item, i) => {
@@ -192,8 +196,8 @@ export function validateSinistros(data: unknown): SinistrosDados {
     return {
       tipo: enumerado(d, 'tipo', ctx, TIPOS_SEGURO),
       quantidade: numero(d, 'quantidade', ctx),
-      valor: numero(d, 'valor', ctx),
-      percentual: numero(d, 'percentual', ctx),
+      valor: numeroOuNulo(d, 'valor', ctx),
+      percentual: numeroOuNulo(d, 'percentual', ctx),
     };
   });
   const ctx = 'sinistros.totais';
@@ -203,7 +207,8 @@ export function validateSinistros(data: unknown): SinistrosDados {
     'taxaLiquidacaoValor', 'semCoberturaQtd', 'ressarcidosQtd', 'ressarcidosValor',
   ] as const;
   const totais = Object.fromEntries(campos.map((c) => [c, numeroOuNulo(t, c, ctx)])) as unknown as SinistrosDados['totais'];
-  return { mensal, distribuicaoTipo, totais };
+  const competencias = o.competencias === undefined ? undefined : validateCompetencias(o.competencias);
+  return { mensal, distribuicaoTipo, totais, ...(competencias && { competencias }) };
 }
 
 export function validateValoresApropriados(data: unknown): ValorApropriadoRubrica[] {

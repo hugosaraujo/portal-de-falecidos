@@ -10,7 +10,7 @@ export function AppLayout() {
   const titulosPorRota: Record<string, string> = {
     '/': 'Visão Geral',
     '/resgates': 'Resgates a Herdeiros',
-    '/consolidacao': 'Consolidação Mensal',
+    '/consolidacao': 'Consolidação Resgate',
     '/auxilio-funeral': 'Auxílio Funeral',
     '/sinistros': 'Sinistros',
     '/valores-apropriados': 'Valores Apropriados',

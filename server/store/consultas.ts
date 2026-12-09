@@ -13,6 +13,7 @@ import type {
   ProcessoResgate,
   SinistroDistribuicao,
   SinistrosDados,
+  SinistrosTotais,
   TipoSeguro,
   ValorApropriadoRubrica,
 } from '../../src/types/domain';
@@ -105,50 +106,90 @@ export function consultarAuxilioFuneral(store: Store, competencia: string): Auxi
 
 const MODALIDADES: TipoSeguro[] = ['Prestamista', 'FQM'];
 
-export function consultarSinistros(store: Store, filtros: { competencia: string; tipo: string }): SinistrosDados {
-  const vazio: SinistrosDados = {
-    mensal: [],
-    distribuicaoTipo: [],
-    totais: {
-      avisadosQtd: null,
-      avisadosValor: null,
-      pagosQtd: null,
-      pagosValor: null,
-      pagosSemValor: null,
-      taxaLiquidacaoQtd: null,
-      taxaLiquidacaoValor: null,
-      semCoberturaQtd: null,
-      ressarcidosQtd: null,
-      ressarcidosValor: null,
-    },
+type RegistrosSinistro = Store['sinistros'];
+
+function somarValoresSinistros(registros: RegistrosSinistro): number | null {
+  const comValor = registros.flatMap(({ valor }) => valor === null ? [] : [valor]);
+  if (registros.length > 0 && comValor.length === 0) return null;
+  return arredondar(comValor.reduce((total, valor) => total + valor, 0));
+}
+
+function resumirSinistros(avisos: RegistrosSinistro, pagos: RegistrosSinistro, ressarcidos: RegistrosSinistro): SinistrosTotais {
+  return {
+    avisadosQtd: avisos.length,
+    avisadosValor: null,
+    pagosQtd: pagos.length,
+    pagosValor: somarValoresSinistros(pagos),
+    pagosSemValor: pagos.filter((s) => s.valor === null).length,
+    taxaLiquidacaoQtd: avisos.length > 0 ? calcularPercentual(pagos.length, avisos.length) : null,
+    taxaLiquidacaoValor: null,
+    semCoberturaQtd: avisos.filter((s) => s.situacao === 'sem_cobertura').length,
+    ressarcidosQtd: ressarcidos.length,
+    ressarcidosValor: somarValoresSinistros(ressarcidos),
   };
-  // Competência não validada (pendência 2) e "Sem cobertura" como modalidade não confirmada (P9).
-  if (filtros.competencia !== TODAS || filtros.tipo === 'Sem cobertura') return vazio;
+}
 
-  const base = filtros.tipo === TODOS ? store.sinistros : store.sinistros.filter((s) => s.tipo === filtros.tipo);
-  const pagos = base.filter((s) => s.situacao === 'pago');
-  const ressarcidos = base.filter((s) => s.situacao === 'ressarcido');
-  const soma = (lista: typeof base) => arredondar(lista.reduce((t, s) => t + (s.valor ?? 0), 0));
+export function consultarSinistros(store: Store, filtros: { competencia: string; tipo: string }): SinistrosDados {
+  const competencias = new Set<string>();
+  const grupos = new Map<string, { avisos: RegistrosSinistro; pagos: RegistrosSinistro; ressarcidos: RegistrosSinistro }>();
+  const avisos: RegistrosSinistro = [];
+  const pagos: RegistrosSinistro = [];
+  const ressarcidos: RegistrosSinistro = [];
+  let semCoberturaSemData = 0;
 
-  const totalPagoValor = soma(pagos);
+  for (const sinistro of store.sinistros) {
+    const { situacao, tipo, dataRecebimento, dataPagamento } = sinistro;
+    if (situacao === null) continue;
+    const correspondeAoTipo = filtros.tipo === TODOS ||
+      (filtros.tipo === 'Sem cobertura' ? situacao === 'sem_cobertura' : tipo === filtros.tipo);
+
+    const registrar = (data: string | null, categoria: 'avisos' | 'pagos' | 'ressarcidos', total: RegistrosSinistro) => {
+      const mes = data?.slice(0, 7);
+      if (mes) competencias.add(mes);
+      if (!correspondeAoTipo || (filtros.competencia !== TODAS && filtros.competencia !== mes)) return;
+
+      // Totais de todos os períodos incluem pagamentos e ressarcimentos sem data.
+      if (mes || categoria !== 'avisos') total.push(sinistro);
+      if (!mes) return;
+      let grupo = grupos.get(mes);
+      if (!grupo) {
+        grupo = { avisos: [], pagos: [], ressarcidos: [] };
+        grupos.set(mes, grupo);
+      }
+      grupo[categoria].push(sinistro);
+    };
+
+    if (correspondeAoTipo && filtros.competencia === TODAS && situacao === 'sem_cobertura' && !dataRecebimento) {
+      semCoberturaSemData += 1;
+    }
+    registrar(dataRecebimento, 'avisos', avisos);
+    if (situacao === 'pago') registrar(dataPagamento, 'pagos', pagos);
+    if (situacao === 'ressarcido') registrar(dataPagamento, 'ressarcidos', ressarcidos);
+  }
+
+  const totais = resumirSinistros(avisos, pagos, ressarcidos);
   const distribuicaoTipo: SinistroDistribuicao[] = MODALIDADES.map((tipo) => {
     const doTipo = pagos.filter((s) => s.tipo === tipo);
-    const valor = soma(doTipo);
-    return { tipo, quantidade: doTipo.length, valor, percentual: calcularPercentual(valor, totalPagoValor) };
+    const valor = somarValoresSinistros(doTipo);
+    return {
+      tipo,
+      quantidade: doTipo.length,
+      valor,
+      percentual: valor === null || totais.pagosValor === null ? null : calcularPercentual(valor, totais.pagosValor),
+    };
   }).filter((d) => d.quantidade > 0);
 
   return {
-    mensal: [],
+    competencias: [...competencias].sort().map((valor) => ({ valor, rotulo: formatarRotuloCompetencia(valor) })),
+    mensal: [...grupos].sort(([a], [b]) => a.localeCompare(b)).map(([competencia, grupo]) => {
+      return {
+        competencia,
+        mesRotulo: formatarRotuloCompetencia(competencia),
+        ...resumirSinistros(grupo.avisos, grupo.pagos, grupo.ressarcidos),
+      };
+    }),
     distribuicaoTipo,
-    totais: {
-      ...vazio.totais,
-      pagosQtd: pagos.length,
-      pagosValor: totalPagoValor,
-      pagosSemValor: pagos.filter((s) => s.valor === null).length,
-      semCoberturaQtd: base.filter((s) => s.situacao === 'sem_cobertura').length,
-      ressarcidosQtd: ressarcidos.length,
-      ressarcidosValor: soma(ressarcidos),
-    },
+    totais: { ...totais, semCoberturaQtd: (totais.semCoberturaQtd ?? 0) + semCoberturaSemData },
   };
 }
 
@@ -181,7 +222,7 @@ export function consultarVisaoGeral(store: Store, competencia: string): Indicado
   const resgates = filtrarPorCompetencia(store.resgates, competencia);
   const pagos = resgates.filter((r) => r.status === 'pago');
   const auxilio = consultarAuxilioFuneral(store, competencia).totais;
-  const sinistros = consultarSinistros(store, { competencia, tipo: TODOS }).totais;
+  const sinistrosPagos = store.sinistros.filter((s) => s.situacao === 'pago');
 
   return {
     totalResgatesPeriodo: resgates.length,
@@ -190,10 +231,10 @@ export function consultarVisaoGeral(store: Store, competencia: string): Indicado
     orcamentoAuxilioTotal: auxilio.orcado,
     realizadoAuxilioTotal: auxilio.realizado,
     percentualAuxilioFuneralUsado: auxilio.percentualUtilizado,
-    sinistrosPagosQtd: sinistros.pagosQtd,
-    sinistrosAvisadosQtd: sinistros.avisadosQtd,
-    sinistrosPagosSobreAvisadosPercentual: sinistros.taxaLiquidacaoQtd,
-    sinistrosPagosValor: sinistros.pagosValor,
-    sinistrosAvisadosValor: sinistros.avisadosValor,
+    sinistrosPagosQtd: competencia === TODAS ? sinistrosPagos.length : null,
+    sinistrosAvisadosQtd: null,
+    sinistrosPagosSobreAvisadosPercentual: null,
+    sinistrosPagosValor: competencia === TODAS ? (somarValoresSinistros(sinistrosPagos) ?? 0) : null,
+    sinistrosAvisadosValor: null,
   };
 }

@@ -190,7 +190,7 @@ export function ResgatesPage() {
             </caption>
             <thead>
               <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40 text-xs font-semibold text-slate-600 dark:text-slate-400">
-                <th scope="col" className="px-4 py-3">Processo</th>
+                <th scope="col" className="px-4 py-3">Identificador</th>
                 <th scope="col" className="px-4 py-3">Status</th>
                 <th scope="col" className="px-4 py-3">Doc. Completa</th>
                 <th scope="col" className="px-4 py-3">Data Limite (+60d)</th>

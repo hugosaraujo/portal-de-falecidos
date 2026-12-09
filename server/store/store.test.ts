@@ -171,13 +171,18 @@ describe('agregações', () => {
     expect(consultarAuxilioFuneral(store, '2026-01').totais.realizado).toBeNull();
   });
 
-  it('sinistros: pagos por modalidade, avisados indisponíveis, situações separadas e P15 fora', () => {
+  it('sinistros: avisos pela coluna F, pagamentos pela H, ressarcimentos separados e P15 fora', () => {
     const dados = consultarSinistros(store, { competencia: 'todas', tipo: 'todos' });
-    expect(dados.mensal).toEqual([]);
+    expect(dados.mensal).toMatchObject([
+      { competencia: '2025-10', avisadosQtd: 1, avisadosValor: null, pagosQtd: 0, ressarcidosQtd: 1, ressarcidosValor: 1234.56 },
+      { competencia: '2025-11', avisadosQtd: 2, avisadosValor: null, pagosQtd: 1, pagosValor: 5000, semCoberturaQtd: 1 },
+      { competencia: '2025-12', avisadosQtd: 2, avisadosValor: null, pagosQtd: 2, pagosValor: 29966.07 },
+    ]);
+    expect(dados.competencias?.map((m) => m.valor)).toEqual(['2025-10', '2025-11', '2025-12']);
     expect(dados.totais).toMatchObject({
-      avisadosQtd: null,
+      avisadosQtd: 5,
       avisadosValor: null,
-      taxaLiquidacaoQtd: null,
+      taxaLiquidacaoQtd: 60,
       pagosQtd: 3,
       pagosValor: 34966.07,
       pagosSemValor: 0,
@@ -190,8 +195,10 @@ describe('agregações', () => {
       { tipo: 'FQM', quantidade: 1, valor: 19966.07, percentual: 57.1 },
     ].map((d) => ({ ...d, percentual: expect.closeTo(d.percentual, 0) })));
     expect(consultarSinistros(store, { competencia: 'todas', tipo: 'FQM' }).totais.pagosQtd).toBe(1);
-    expect(consultarSinistros(store, { competencia: 'todas', tipo: 'Sem cobertura' }).totais.pagosQtd).toBeNull();
-    expect(consultarSinistros(store, { competencia: '2025-12', tipo: 'todos' }).totais.pagosQtd).toBeNull();
+    expect(consultarSinistros(store, { competencia: 'todas', tipo: 'Sem cobertura' }).totais)
+      .toMatchObject({ avisadosQtd: 1, pagosQtd: 0, ressarcidosQtd: 0 });
+    expect(consultarSinistros(store, { competencia: '2025-12', tipo: 'todos' }).totais)
+      .toMatchObject({ avisadosQtd: 2, pagosQtd: 2, pagosValor: 29966.07, ressarcidosQtd: 0 });
     const exclusoes = abaDiag('Sinistro').registrosExcluidos.map((e) => [e.motivo, e.linhas]);
     expect(exclusoes).toEqual(
       expect.arrayContaining([
@@ -199,6 +206,24 @@ describe('agregações', () => {
         ['registro_apos_subcabecalho_pendente_P15', [8]],
       ])
     );
+  });
+
+  it('agrupa cada movimento de sinistro pela sua própria data e mantém valores ausentes', () => {
+    const base: typeof store = {
+      ...store,
+      sinistros: [
+        { tipo: 'FQM', situacao: 'pago', dataRecebimento: '2025-09-26', dataPagamento: '2025-10-02', valor: null },
+        { tipo: 'FQM', situacao: 'ressarcido', dataRecebimento: '2025-09-27', dataPagamento: '2025-11-01', valor: 125 },
+        { tipo: 'FQM', situacao: 'pago', dataRecebimento: null, dataPagamento: null, valor: 250 },
+      ],
+    };
+    const dados = consultarSinistros(base, { competencia: 'todas', tipo: 'todos' });
+    expect(dados.mensal).toMatchObject([
+      { competencia: '2025-09', avisadosQtd: 2, pagosQtd: 0, ressarcidosQtd: 0 },
+      { competencia: '2025-10', avisadosQtd: 0, pagosQtd: 1, pagosValor: null, pagosSemValor: 1, taxaLiquidacaoQtd: null },
+      { competencia: '2025-11', avisadosQtd: 0, pagosQtd: 0, ressarcidosQtd: 1, ressarcidosValor: 125 },
+    ]);
+    expect(dados.totais).toMatchObject({ avisadosQtd: 2, avisadosValor: null, pagosQtd: 2, pagosValor: 250, ressarcidosValor: 125 });
   });
 
   it('valores apropriados: resgatado sem fórmulas inconsistentes; saldos e Rendimentos indisponíveis', () => {

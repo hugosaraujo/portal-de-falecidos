@@ -31,6 +31,8 @@ export interface AuxilioInterno {
 export interface SinistroInterno {
   tipo: Modalidade | null;
   situacao: SituacaoSinistro | null;
+  dataRecebimento: string | null;
+  dataPagamento: string | null;
   valor: number | null;
 }
 
@@ -127,7 +129,7 @@ export function construirStore(planilha: PlanilhaExtraida, opcoes: OpcoesConstru
     const situacao = ctx.campo('situacao', mapearCategoria(c.situacao, SITUACAO_SINISTRO));
     ctx.campo('dataAviso', normalizarData(c.dataAviso, dataCarga));
     const dataEvento = ctx.campo('dataEvento', normalizarData(c.dataEvento, dataCarga));
-    ctx.campo('dataRecebimento', normalizarData(c.dataRecebimento, dataCarga));
+    const dataRecebimento = ctx.campo('dataRecebimento', normalizarData(c.dataRecebimento, dataCarga));
     const dataPagamento = ctx.campo('dataPagamento', normalizarData(c.dataPagamento, dataCarga));
     const valor = ctx.campo('valor', normalizarMoeda(c.valor));
 
@@ -143,7 +145,7 @@ export function construirStore(planilha: PlanilhaExtraida, opcoes: OpcoesConstru
     }
     chavesSinistro.push({ linha: item.linha, chave: inscricao });
     if (inscricao && tipo) indice.registrar(inscricao, tipo);
-    sinistros.push({ tipo, situacao, valor });
+    sinistros.push({ tipo, situacao, dataRecebimento, dataPagamento, valor });
   }
   for (const linha of linhasComChaveRepetida(chavesSinistro)) diag.alertar(abaSinistro, linha, null, 'inscricao_repetida');
 

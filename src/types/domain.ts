@@ -99,22 +99,16 @@ export interface AuxilioFuneralDados {
   totais: AuxilioFuneralTotais;
 }
 
-export interface SinistroMensal {
+export interface SinistroMensal extends SinistrosTotais {
   competencia: string;
   mesRotulo: string;
-  avisadosQtd: number | null;
-  avisadosValor: number | null;
-  pagosQtd: number | null;
-  pagosValor: number | null;
-  taxaLiquidacaoQtd: number | null;
-  taxaLiquidacaoValor: number | null;
 }
 
 export interface SinistroDistribuicao {
   tipo: TipoSeguro;
   quantidade: number;
-  valor: number;
-  percentual: number;
+  valor: number | null;
+  percentual: number | null;
 }
 
 export interface SinistrosTotais {
@@ -128,12 +122,13 @@ export interface SinistrosTotais {
   taxaLiquidacaoValor: number | null;
   /** Situação "Sem cobertura" na fonte (pendência P9). */
   semCoberturaQtd: number | null;
-  /** Situação "RESSARCIDO" na fonte (pendência P10). */
+  /** Valores recebidos pela cooperativa na situação "RESSARCIDO". */
   ressarcidosQtd: number | null;
   ressarcidosValor: number | null;
 }
 
 export interface SinistrosDados {
+  competencias?: CompetenciaDisponivel[];
   /** Série mensal: vazia enquanto o critério de competência não for validado. */
   mensal: SinistroMensal[];
   distribuicaoTipo: SinistroDistribuicao[];

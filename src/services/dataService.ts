@@ -69,7 +69,7 @@ export function getResgates(filtros?: Partial<FiltrosGlobais>): Promise<Processo
   return obter('/resgates', { competencia: filtros?.competencia, status: filtros?.status }, validateResgates);
 }
 
-/** Série de consolidação mensal por competência da documentação completa. */
+/** Série de consolidação Resgate por competência da documentação completa. */
 export function getConsolidacaoMensal(competencia?: string): Promise<ConsolidacaoMensal[]> {
   return obter('/consolidacao', { competencia }, validateConsolidacao);
 }

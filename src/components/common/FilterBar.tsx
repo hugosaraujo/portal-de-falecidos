@@ -5,18 +5,21 @@
 
 import React from 'react';
 import { useFiltros } from '../../contexts/FilterContext';
+import type { CompetenciaDisponivel } from '../../types/domain';
 import { Filter, RotateCcw } from 'lucide-react';
 
 interface FilterBarProps {
   showCompetencia?: boolean;
   showStatus?: boolean;
   showTipo?: boolean;
+  competencias?: CompetenciaDisponivel[];
 }
 
 export function FilterBar({
   showCompetencia = true,
   showStatus = false,
   showTipo = false,
+  competencias,
 }: FilterBarProps) {
   const {
     filtros,
@@ -51,11 +54,11 @@ export function FilterBar({
               id="filtro-competencia"
               value={filtros.competencia}
               onChange={(e) => setCompetencia(e.target.value)}
-              disabled={isLoadingCompetencias}
+              disabled={competencias === undefined && isLoadingCompetencias}
               className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 text-slate-800 dark:text-slate-200 focus-visible:ring-2 focus-visible:ring-blue-600 focus-visible:outline-hidden"
             >
               <option value="todas">Todos os períodos</option>
-              {competenciasDisponiveis.map((item) => (
+              {(competencias ?? competenciasDisponiveis).map((item) => (
                 <option key={item.valor} value={item.valor}>
                   {item.rotulo}
                 </option>

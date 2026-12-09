@@ -13,7 +13,7 @@ describe('Portal de Gerenciamento de Associados Falecidos', () => {
     // Verifica a presença dos 6 painéis de navegação
     expect(await screen.findByRole('link', { name: /Visão Geral/i })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Resgates a Herdeiros/i })).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: /Consolidação Mensal/i })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: /Consolidação Resgate/i })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Auxílio Funeral/i })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Sinistros/i })).toBeInTheDocument();
     expect(await screen.findByRole('link', { name: /Valores Apropriados/i })).toBeInTheDocument();

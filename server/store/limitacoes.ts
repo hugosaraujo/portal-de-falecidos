@@ -128,21 +128,9 @@ export function registrarLimitacoes(diag: ColetorDiagnostico, c: ContagensLimita
   // Sinistros
   diag.limitar({
     modulo: 'sinistros',
-    indicador: 'Avisados e taxas de liquidação',
-    motivo: 'A data de aviso de sinistro não está preenchida na fonte.',
-    pendencia: 'P11',
-  });
-  diag.limitar({
-    modulo: 'sinistros',
-    indicador: 'Série mensal e filtro de período',
-    motivo: 'O critério de competência de Sinistros ainda não foi validado; os totais referem-se a toda a base.',
-    pendencia: 'Pendência 2 (critério de competência)',
-  });
-  diag.limitar({
-    modulo: 'sinistros',
-    indicador: 'Sem cobertura e ressarcidos',
-    motivo: 'Na fonte, "Sem cobertura" e "RESSARCIDO" são situações, não modalidades: aparecem separados da distribuição.',
-    pendencia: 'P9, P10',
+    indicador: 'Valor dos avisos e taxa de liquidação financeira',
+    motivo: 'O valor dos avisos está pendente de validação.',
+    pendencia: 'Valor dos avisos',
   });
   if (c.sinistrosPendentesP15 > 0) {
     diag.limitar({
