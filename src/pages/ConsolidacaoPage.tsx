@@ -125,11 +125,11 @@ export function ConsolidacaoPage() {
         />
       </div>
 
-      {/* Tabela de Consolidação Mensal */}
+      {/* Tabela de Consolidação Resgate */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
         <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50">
           <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
-            Demonstrativo de Consolidação Mensal
+            Demonstrativo de Consolidação Resgate
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             Agrupamento por competência da data de documentação completa

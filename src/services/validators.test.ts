@@ -59,7 +59,7 @@ describe('Validação em Tempo de Execução dos Contratos de Dados', () => {
     expect(() => validateResgates([{ ...resgateValido, valorTotal: -1 }])).toThrow(ContratoDadosError);
   });
 
-  it('valida a consolidação mensal com contagem de registros incompletos', () => {
+  it('valida a consolidação de resgates com contagem de registros incompletos', () => {
     const item = {
       competencia: '2024-09',
       mesRotulo: 'Set/2024',

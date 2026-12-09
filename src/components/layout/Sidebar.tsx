@@ -24,7 +24,7 @@ export function Sidebar({ isOpen, onClose }: SidebarProps) {
   const paineisAtivos = [
     { to: '/', label: 'Visão Geral', icon: LayoutDashboard },
     { to: '/resgates', label: 'Resgates a Herdeiros', icon: Users },
-    { to: '/consolidacao', label: 'Consolidação Mensal', icon: CalendarCheck },
+    { to: '/consolidacao', label: 'Consolidação Resgate', icon: CalendarCheck },
     { to: '/auxilio-funeral', label: 'Auxílio Funeral', icon: HeartHandshake },
     { to: '/sinistros', label: 'Sinistros', icon: ShieldAlert },
     { to: '/valores-apropriados', label: 'Valores Apropriados', icon: Coins },
