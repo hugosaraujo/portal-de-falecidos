@@ -1,28 +1,34 @@
 import React from 'react';
 import { useTheme } from '../../contexts/ThemeContext';
-import { Sun, Moon, ShieldCheck, Menu } from 'lucide-react';
+import { Sun, Moon, ShieldCheck, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 
 interface HeaderProps {
   tituloTela: string;
-  onToggleSidebar?: () => void;
+  sidebarOpen: boolean;
+  toggleSidebarRef: React.Ref<HTMLButtonElement>;
+  onToggleSidebar: () => void;
 }
 
-export function Header({ tituloTela, onToggleSidebar }: HeaderProps) {
+export function Header({ tituloTela, sidebarOpen, toggleSidebarRef, onToggleSidebar }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
+  const SidebarIcon = sidebarOpen ? PanelLeftClose : PanelLeftOpen;
+  const sidebarLabel = sidebarOpen ? 'Recolher menu lateral' : 'Expandir menu lateral';
 
   return (
     <header className="h-16 border-b border-slate-200 dark:border-slate-800 bg-white/80 dark:bg-slate-900/80 backdrop-blur-md sticky top-0 z-20 px-4 sm:px-6 flex items-center justify-between gap-4 transition-colors">
       <div className="flex items-center gap-3">
-        {onToggleSidebar && (
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            className="md:hidden p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 focus-visible:ring-2 focus-visible:ring-blue-600"
-            aria-label="Abrir ou fechar menu lateral"
-          >
-            <Menu className="w-5 h-5" />
-          </button>
-        )}
+        <button
+          ref={toggleSidebarRef}
+          type="button"
+          onClick={onToggleSidebar}
+          className="shrink-0 p-2 rounded-lg text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors focus-visible:ring-2 focus-visible:ring-blue-600"
+          aria-label={sidebarLabel}
+          title={sidebarLabel}
+          aria-expanded={sidebarOpen}
+          aria-controls="sidebar-principal"
+        >
+          <SidebarIcon className="w-5 h-5" aria-hidden="true" />
+        </button>
 
         <div>
           <nav aria-label="Breadcrumb" className="hidden sm:block">
