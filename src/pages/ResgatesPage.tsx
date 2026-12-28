@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useMemo } from 'react';
 import { useFiltros } from '../contexts/FilterContext';
-import { getResgates } from '../services/dataService';
-import { ProcessoResgate } from '../types/domain';
+import { getDiagnostico, getResgates } from '../services/dataService';
+import { ProcessoResgate, StatusProcesso } from '../types/domain';
 import { calcularPrazo60Dias } from '../utils/calculations';
 import { formatarMoeda, formatarData, formatarNumeroInteiro, INDISPONIVEL } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
@@ -12,6 +12,7 @@ import { Search, ArrowUpDown } from 'lucide-react';
 export function ResgatesPage() {
   const { filtros } = useFiltros();
   const [resgates, setResgates] = useState<ProcessoResgate[]>([]);
+  const [statusObservados, setStatusObservados] = useState<StatusProcesso[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [erro, setErro] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
@@ -47,15 +48,31 @@ export function ResgatesPage() {
     };
   }, [filtros.competencia, filtros.status]);
 
+  useEffect(() => {
+    let montado = true;
+    getDiagnostico()
+      .then(({ statusResgateObservados }) => {
+        if (montado && statusResgateObservados) setStatusObservados(statusResgateObservados);
+      })
+      .catch(() => {
+        // A lista de resgates permanece disponível se o diagnóstico falhar.
+      });
+    return () => {
+      montado = false;
+    };
+  }, []);
+
   // Contadores rápidos por status
   const totaisStatus = useMemo(() => {
+    const emAnalise = resgates.filter((r) => r.status === 'em_analise').length;
+    const aPagar = resgates.filter((r) => r.status === 'a_pagar').length;
     return {
-      emAnalise: resgates.filter((r) => r.status === 'em_analise').length,
-      aPagar: resgates.filter((r) => r.status === 'a_pagar').length,
+      emAnalise: emAnalise > 0 || statusObservados.includes('em_analise') ? emAnalise : null,
+      aPagar: aPagar > 0 || statusObservados.includes('a_pagar') ? aPagar : null,
       pago: resgates.filter((r) => r.status === 'pago').length,
       indeferido: resgates.filter((r) => r.status === 'indeferido').length,
     };
-  }, [resgates]);
+  }, [resgates, statusObservados]);
 
   // Processos com cálculo de prazo incorporado
   const processosComPrazo = useMemo(() => {
@@ -114,28 +131,28 @@ export function ResgatesPage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Em Análise</div>
           <div className="text-xl sm:text-2xl font-bold text-sky-700 dark:text-sky-400 mt-1 tabular-nums">
-            {isLoading ? '...' : formatarNumeroInteiro(totaisStatus.emAnalise)}
+            {isLoading ? '...' : formatarNumeroInteiro(erro ? null : totaisStatus.emAnalise)}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">A Pagar</div>
           <div className="text-xl sm:text-2xl font-bold text-indigo-700 dark:text-indigo-400 mt-1 tabular-nums">
-            {isLoading ? '...' : formatarNumeroInteiro(totaisStatus.aPagar)}
+            {isLoading ? '...' : formatarNumeroInteiro(erro ? null : totaisStatus.aPagar)}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Pago</div>
           <div className="text-xl sm:text-2xl font-bold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">
-            {isLoading ? '...' : formatarNumeroInteiro(totaisStatus.pago)}
+            {isLoading ? '...' : formatarNumeroInteiro(erro ? null : totaisStatus.pago)}
           </div>
         </div>
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs">
           <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Indeferido</div>
           <div className="text-xl sm:text-2xl font-bold text-slate-700 dark:text-slate-300 mt-1 tabular-nums">
-            {isLoading ? '...' : formatarNumeroInteiro(totaisStatus.indeferido)}
+            {isLoading ? '...' : formatarNumeroInteiro(erro ? null : totaisStatus.indeferido)}
           </div>
         </div>
       </div>

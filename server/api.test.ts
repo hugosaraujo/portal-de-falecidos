@@ -16,14 +16,27 @@ import { criarApp } from './app';
 import { extrairPlanilha } from './loader/planilha';
 import { abrirPastaDeTrabalho } from './loader/xlsx';
 import { construirStore } from './store/construir';
-import { DADOS_PESSOAIS_FICTICIOS, DATA_CARGA_TESTE, gerarPlanilhaSintetica } from './test/fixture';
+import { ABAS_SINTETICAS, DADOS_PESSOAIS_FICTICIOS, DATA_CARGA_TESTE, gerarPlanilhaSintetica } from './test/fixture';
 
 let servidor: Server;
 let base: string;
 
 beforeAll(async () => {
   let n = 0;
-  const store = construirStore(extrairPlanilha(abrirPastaDeTrabalho(gerarPlanilhaSintetica())), {
+  const abas = ABAS_SINTETICAS.map((aba) => aba.nome === 'Resgates Falecidos Geral' ? {
+    ...aba,
+    linhas: [
+      ...aba.linhas,
+      ['01/03/2026', null, null, '  eM   AnÁlise  '],
+      ['02/03/2026', null, null, 'A pagar'],
+      ['03/03/2026', null, null, null],
+      ['04/03/2026', null, null, '   '],
+      ['05/03/2026', null, null, 123],
+      ['06/03/2026', null, null, 'RESGATADO'],
+      ['07/03/2026', null, null, 'RESGATADO', null, 'ATÉ 25/11'],
+    ],
+  } : aba);
+  const store = construirStore(extrairPlanilha(abrirPastaDeTrabalho(gerarPlanilhaSintetica(abas))), {
     carregadoEm: DATA_CARGA_TESTE,
     arquivoModificadoEm: DATA_CARGA_TESTE,
     gerarId: () => {
@@ -66,6 +79,43 @@ describe('API REST — contratos', () => {
     expect(status).toBe(200);
     expect(headers.get('cache-control')).toBe('no-store');
     expect(() => validar(corpo)).not.toThrow();
+  });
+
+  it('importa e filtra os status pendentes definidos na planilha', async () => {
+    for (const statusProcesso of ['em_analise', 'a_pagar']) {
+      const { status, corpo } = await obter(`/resgates?competencia=2026-03&status=${statusProcesso}`);
+      expect(status).toBe(200);
+      expect(validateResgates(corpo).map((registro) => registro.status)).toEqual([statusProcesso]);
+    }
+    expect((await obter('/resgates?competencia=2026-01&status=a_pagar')).corpo).toEqual([]);
+
+    const diagnostico = validateDiagnostico((await obter('/diagnostico')).corpo);
+    expect(diagnostico.statusResgateObservados).toEqual(expect.arrayContaining(['em_analise', 'a_pagar']));
+    expect(diagnostico.limitacoes.some((l) => l.modulo === 'resgates' && ['Em análise', 'A pagar'].includes(l.indicador))).toBe(false);
+    const aba = diagnostico.abas.find((item) => item.aba === 'Resgates Falecidos Geral')!;
+    expect(aba.registrosExcluidos).toContainEqual({
+      motivo: 'status_ausente_ou_desconhecido', quantidade: 4, linhas: [8, 13, 14, 15],
+    });
+    expect(aba.alertas).toContainEqual({
+      codigo: 'texto_desconhecido', coluna: 'D', quantidade: 2, linhas: [8, 15],
+    });
+  });
+
+  it('mantém o status pago e sinaliza datas de pagamento ausentes ou inválidas', async () => {
+    const { status, corpo } = await obter('/resgates?competencia=2026-03&status=pago');
+    expect(status).toBe(200);
+    const resgates = validateResgates(corpo);
+    expect(resgates).toMatchObject([
+      { dataDocumentacaoCompleta: '2026-03-07', status: 'pago', dataPagamento: null },
+      { dataDocumentacaoCompleta: '2026-03-06', status: 'pago', dataPagamento: null },
+    ]);
+
+    const diagnostico = validateDiagnostico((await obter('/diagnostico')).corpo);
+    const aba = diagnostico.abas.find((item) => item.aba === 'Resgates Falecidos Geral');
+    expect(aba?.alertas).toEqual(expect.arrayContaining([
+      expect.objectContaining({ codigo: 'pago_sem_data_pagamento', linhas: expect.arrayContaining([16, 17]) }),
+      expect.objectContaining({ codigo: 'data_invalida', coluna: 'F', linhas: expect.arrayContaining([17]) }),
+    ]));
   });
 
   it('aplica os filtros de cada módulo', async () => {

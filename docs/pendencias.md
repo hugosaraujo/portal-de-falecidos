@@ -33,7 +33,7 @@ As seguintes regras foram homologadas e vigoram como padrão do sistema:
 4. **P1 — Status dos Resgates** *(validada em 07/12/2026)*:
    - `RESGATADO` → `pago`; `INDEFERIDO` → `indeferido`.
    - `RESGATADO` significa necessariamente que o pagamento foi efetuado. A ausência ou inconsistência da data de pagamento não altera o status, mas gera alerta no diagnóstico.
-   - Os status `em_analise` e `a_pagar` permanecem no domínio da aplicação, sem registros fictícios para representá-los.
+   - `Em análise` → `em_analise`; `A pagar` → `a_pagar`. Os registros entram no portal quando o status correspondente é informado na coluna D.
 
 5. **P2 — Modalidade de Cobertura** *(validada em 07/12/2026)*:
    - Contratos celebrados até 31/10/2025 pertencem à modalidade Prestamista; a partir de 01/11/2025, à modalidade FQM. A modalidade permanece vinculada ao contrato, independentemente da data do falecimento.
@@ -58,6 +58,8 @@ As seguintes regras foram homologadas e vigoram como padrão do sistema:
 ## 2. Dúvidas em Aberto (A Confirmar)
 
 Enquanto abertas, o sistema **não inventa respostas**: as informações afetadas são exibidas como indisponíveis (`—`) ou como somas parciais sinalizadas, e cada limitação aparece em `/api/diagnostico` e na tela correspondente.
+
+- **Status operacionais de resgate na fonte**. Confirmar as grafias adotadas na planilha quando a fonte começar a registrar os processos em andamento. A importação reconhece `Em análise` e `A pagar`; sem ocorrência do status na carga, o cartão correspondente exibe `—`.
 
 1. **Definição de "Resgates no Período" (Visão Geral)**:
    - Confirmar se o indicador de topo deve computar todos os processos com documentação completa na competência (inclusive `indeferido`) ou apenas `pago` / `a pagar`.

@@ -1,6 +1,6 @@
-# Portal de Gerenciamento de Associados Falecidos — GECOR/COADM Cooperforte
+# AGENTS.md
 
-Guia de convenções, comandos e regras inegociáveis para desenvolvimento e manutenção do projeto.
+Estas instruções se aplicam a todo o repositório do Portal de Gerenciamento de Associados Falecidos da GECOR/COADM Cooperforte. Consulte o [README.md](README.md) para configuração, o [contrato de dados](docs/contrato-de-dados.md) para mudanças na API e as [pendências de negócio](docs/pendencias.md) antes de alterar indicadores.
 
 ---
 
@@ -66,7 +66,7 @@ Guia de convenções, comandos e regras inegociáveis para desenvolvimento e man
 
 ```bash
 # Instalar dependências exatas a partir do lockfile
-npm install
+npm ci
 
 # Configurar a fonte de dados (uma vez): copiar .env.example para .env e definir PLANILHA_PATH
 

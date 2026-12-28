@@ -54,7 +54,12 @@ export interface OpcoesConstrucao {
   gerarId?: () => { id: string; numeroProcesso: string };
 }
 
-const STATUS_RESGATE: Record<string, StatusProcesso> = { RESGATADO: 'pago', INDEFERIDO: 'indeferido' };
+const STATUS_RESGATE: Record<string, StatusProcesso> = {
+  'EM ANALISE': 'em_analise',
+  'A PAGAR': 'a_pagar',
+  RESGATADO: 'pago',
+  INDEFERIDO: 'indeferido',
+};
 const STATUS_AUXILIO: Record<string, 'pago' | 'indeferido'> = { PAGO: 'pago', INDEFERIDO: 'indeferido' };
 const TIPO_SINISTRO: Record<string, Modalidade> = {
   'SEGURO PRESTAMISTA': 'Prestamista',
@@ -305,7 +310,9 @@ export function construirStore(planilha: PlanilhaExtraida, opcoes: OpcoesConstru
     diag.alertar(abaApropriacao, linha, null, 'possivel_duplicado_inscricao_proposta');
   }
 
+  const statusResgateObservados = [...new Set(resgates.map((r) => r.status))];
   registrarLimitacoes(diag, {
+    statusResgateObservados,
     resgatesSemDataDocumentacao: resgates.filter((r) => r.dataDocumentacaoCompleta === null).length,
     resgatesSemHerdeiros: resgates.filter((r) => r.quantidadeHerdeiros === null).length,
     resgatesSemValorApropriado: resgates.filter((r) => r.valorApropriado === null).length,
@@ -321,6 +328,9 @@ export function construirStore(planilha: PlanilhaExtraida, opcoes: OpcoesConstru
     auxilio,
     sinistros,
     apropriacao,
-    diagnostico: diag.gerar(opcoes.carregadoEm, opcoes.arquivoModificadoEm),
+    diagnostico: {
+      ...diag.gerar(opcoes.carregadoEm, opcoes.arquivoModificadoEm),
+      statusResgateObservados,
+    },
   };
 }

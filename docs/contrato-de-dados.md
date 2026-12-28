@@ -51,7 +51,7 @@ Parâmetros: `competencia`, `status`. Ordenado pela data da documentação compl
 | Campo | Tipo | Origem / Regra | Status |
 | :-- | :-- | :-- | :-- |
 | `id`, `numeroProcesso` | `string` | Identificador opaco e temporário, único na carga; **não** é número oficial nem derivado da inscrição | Provisório (P17) |
-| `status` | `StatusProcesso` | Col. D: `RESGATADO` → `pago`, `INDEFERIDO` → `indeferido`. Status desconhecido: registro excluído e registrado no diagnóstico | Confirmado (P1) |
+| `status` | `StatusProcesso` | Col. D: `RESGATADO` → `pago`, `INDEFERIDO` → `indeferido`, `Em análise` → `em_analise`, `A pagar` → `a_pagar`. Status vazio, desconhecido ou de tipo inválido exclui a linha e gera registro no diagnóstico | Confirmado (P1) |
 | `tipo` | `CoberturaResgate` | Cruzamento da inscrição com a aba Sinistro: `Prestamista`, `FQM`, `indeterminada` (ambas), `nao_identificada` (nenhuma) | Confirmado (P2) |
 | `dataEntrada` | `string \| null` | Não disponível na fonte (sempre `null`) | Confirmado (P3) |
 | `dataDocumentacaoCompleta` | `string \| null` | Col. A (`Data`), ISO `YYYY-MM-DD`; `null` se malformada | Confirmado (P3) |
@@ -198,6 +198,7 @@ Qualidade da carga, sem conteúdo de células.
 {
   "carregadoEm": "2026-01-15T12:00:00.000Z",
   "arquivoModificadoEm": "2026-01-10T12:00:00.000Z",
+  "statusResgateObservados": ["pago", "indeferido"],
   "abas": [
     {
       "aba": "Sinistro",
@@ -211,5 +212,7 @@ Qualidade da carga, sem conteúdo de células.
   ]
 }
 ```
+
+`statusResgateObservados` lista os códigos de status encontrados na carga completa de resgates, independentemente dos filtros. O campo pode estar ausente em versões anteriores da API. Os cartões de Em análise e A pagar mostram `—` quando o status não aparece na carga e `0` quando aparece na carga, mas está ausente do resultado filtrado.
 
 `linhas` lista até 50 números de linha da planilha por regra. `limitacoes` alimenta o aviso "Limitações dos dados nesta tela" de cada painel.

@@ -3,9 +3,11 @@
  * Refletem as pendências de negócio ainda abertas (docs/pendencias.md) e contagens da carga atual.
  */
 
+import type { StatusProcesso } from '../../src/types/domain';
 import type { ColetorDiagnostico } from '../diagnostics';
 
 export interface ContagensLimitacao {
+  statusResgateObservados: StatusProcesso[];
   resgatesSemDataDocumentacao: number;
   resgatesSemHerdeiros: number;
   resgatesSemValorApropriado: number;
@@ -40,12 +42,20 @@ export function registrarLimitacoes(diag: ColetorDiagnostico, c: ContagensLimita
   });
 
   // Resgates
-  diag.limitar({
-    modulo: 'resgates',
-    indicador: 'Status em análise / a pagar',
-    motivo: 'A fonte registra apenas processos concluídos (RESGATADO → pago, INDEFERIDO → indeferido).',
-    pendencia: null,
-  });
+  const statusPendentes = [
+    { codigo: 'em_analise', rotulo: 'Em análise' },
+    { codigo: 'a_pagar', rotulo: 'A pagar' },
+  ] as const;
+  for (const { codigo, rotulo } of statusPendentes) {
+    if (!c.statusResgateObservados.includes(codigo)) {
+      diag.limitar({
+        modulo: 'resgates',
+        indicador: rotulo,
+        motivo: 'A carga atual da planilha não contém registros com esse status.',
+        pendencia: null,
+      });
+    }
+  }
   diag.limitar({
     modulo: 'resgates',
     indicador: 'Identificação do processo',

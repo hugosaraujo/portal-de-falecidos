@@ -1,5 +1,6 @@
 import React from 'react';
 import { StatusProcesso, StatusPrazo } from '../../types/domain';
+import { INDISPONIVEL } from '../../utils/formatters';
 import { Clock, CheckCircle2, AlertTriangle, XCircle } from 'lucide-react';
 
 interface ProcessoBadgeProps {
@@ -26,7 +27,10 @@ export function ProcessoBadge({ status }: ProcessoBadgeProps) {
     },
   };
 
-  const { label, classe } = configs[status] || configs.em_analise;
+  if (!Object.hasOwn(configs, status)) {
+    return <span className="text-xs text-slate-500 dark:text-slate-400" aria-label="Status indisponível">{INDISPONIVEL}</span>;
+  }
+  const { label, classe } = configs[status];
 
   return (
     <span

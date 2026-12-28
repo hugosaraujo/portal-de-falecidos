@@ -85,7 +85,7 @@ Parâmetros inválidos ou desconhecidos retornam `400`. O formato de cada respos
 
 ## 5. Regras de Negócio
 
-- **Status dos resgates (P1)**: `RESGATADO` → `pago`; `INDEFERIDO` → `indeferido`. `em_analise` e `a_pagar` permanecem no domínio, mas não existem na fonte atual.
+- **Status dos resgates (P1)**. A coluna `Status` aceita `RESGATADO` → `pago`, `INDEFERIDO` → `indeferido`, `Em análise` → `em_analise` e `A pagar` → `a_pagar`. Os cartões Em análise e A pagar exibem `—` se o status estiver ausente da carga completa e `0` se o status existir na carga e os filtros não encontrarem registros.
 - **Cobertura dos resgates (P2)**: cruzamento por inscrição com a aba *Sinistro*: só Prestamista → Prestamista; só FQM → FQM; ambas → indeterminada; nenhuma → não identificada (diferente de *Sem cobertura*).
 - **Documentação completa (P3)**: coluna `Data` da aba *Resgates Falecidos Geral*. Define a competência, a Consolidação de Resgates e o prazo.
 - **Prazo limite**: data da documentação completa + 60 dias corridos. Âmbar: faltando até 10 dias (`0 <= dias_restantes <= 10`). Vermelho: vencido (`dias_restantes < 0`). Neutro: regular (> 10 dias) ou processo concluído (`pago` / `indeferido`).

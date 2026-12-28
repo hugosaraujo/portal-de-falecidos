@@ -1,7 +1,9 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import React from 'react';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ProcessoBadge } from './components/common/StatusBadge';
+import type { StatusProcesso } from './types/domain';
 import { FilterProvider } from './contexts/FilterContext';
 import { AuxilioFuneralPage } from './pages/AuxilioFuneralPage';
 import { ResgatesPage } from './pages/ResgatesPage';
@@ -120,6 +122,44 @@ describe('telas com dados da API', () => {
     expect(within(linha).getByText('Sem data de documentação')).toBeInTheDocument();
     expect(within(linha).getAllByText('—').length).toBeGreaterThanOrEqual(2);
     expect(within(linha).queryByText('0')).toBeNull();
+  });
+
+  it('Resgates distingue o status ausente na carga do status sem registros no filtro', async () => {
+    const [pago] = RESPOSTAS['/api/resgates'] as Record<string, unknown>[];
+    const emAnalise = { ...pago, id: 'AAAA0002', numeroProcesso: '#TMP-AAAA0002', status: 'em_analise' };
+    vi.stubGlobal('fetch', (entrada: RequestInfo | URL) => {
+      switch (String(entrada)) {
+        case '/api/diagnostico':
+          return respostaJson({
+            ...RESPOSTAS['/api/diagnostico'] as object,
+            statusResgateObservados: ['pago', 'em_analise'],
+          });
+        case '/api/resgates':
+          return respostaJson([pago, emAnalise]);
+        case '/api/resgates?status=pago':
+          return respostaJson([pago]);
+        default:
+          return fetchMock(entrada);
+      }
+    });
+    renderizar(<ResgatesPage />);
+
+    const cartaoAnalise = within(screen.getByText('Em Análise', { exact: true }).parentElement!);
+    const cartaoPagar = within(screen.getByText('A Pagar', { exact: true }).parentElement!);
+    const linha = (await screen.findByText('#TMP-AAAA0002')).closest('tr')!;
+    expect(within(linha).getByText('Em análise')).toBeInTheDocument();
+    expect(cartaoAnalise.getByText('1')).toBeInTheDocument();
+    expect(cartaoPagar.getByText('—')).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Status:'), { target: { value: 'pago' } });
+    expect(await cartaoAnalise.findByText('0')).toBeInTheDocument();
+    expect(cartaoPagar.getByText('—')).toBeInTheDocument();
+    expect(screen.queryByText('#TMP-AAAA0002')).toBeNull();
+  });
+
+  it('ProcessoBadge mostra o status indisponível quando recebe um código inesperado', () => {
+    render(<ProcessoBadge status={'constructor' as StatusProcesso} />);
+    expect(screen.getByText('—')).toHaveAttribute('aria-label', 'Status indisponível');
   });
 
   it('Auxílio Funeral mostra o realizado e o orçamento indisponível', async () => {

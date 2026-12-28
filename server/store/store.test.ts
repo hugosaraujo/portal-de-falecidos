@@ -267,6 +267,13 @@ describe('diagnóstico', () => {
     expect(store.diagnostico.limitacoes.find((l) => l.pendencia === 'P8')).toBeTruthy();
   });
 
+  it('aponta os indicadores de status que não aparecem na carga', () => {
+    expect(store.diagnostico.statusResgateObservados).toEqual(expect.arrayContaining(['pago', 'indeferido']));
+    expect(store.diagnostico.statusResgateObservados).toHaveLength(2);
+    const limitacoes = store.diagnostico.limitacoes.filter((l) => l.modulo === 'resgates');
+    expect(limitacoes.map((l) => l.indicador)).toEqual(expect.arrayContaining(['Em análise', 'A pagar']));
+  });
+
   it('registra inconsistências do auxílio funeral', () => {
     const codigos = abaDiag('Auxilio Funeral Geral').alertas.map((a) => a.codigo);
     expect(codigos).toEqual(

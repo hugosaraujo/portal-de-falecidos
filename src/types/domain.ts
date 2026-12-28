@@ -213,4 +213,6 @@ export interface Diagnostico {
   arquivoModificadoEm: string;
   abas: DiagnosticoAba[];
   limitacoes: Limitacao[];
+  /** Status encontrados na carga completa de resgates. Ausente em versões anteriores da API. */
+  statusResgateObservados?: StatusProcesso[];
 }

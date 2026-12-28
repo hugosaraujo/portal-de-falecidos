@@ -296,5 +296,12 @@ export function validateDiagnostico(data: unknown): Diagnostico {
     arquivoModificadoEm: texto(o, 'arquivoModificadoEm', 'diagnostico'),
     abas,
     limitacoes,
+    ...(o.statusResgateObservados === undefined ? {} : {
+      statusResgateObservados: lista(o.statusResgateObservados, 'diagnostico.statusResgateObservados').map((item) => {
+        const status = STATUS_VALIDOS.find((codigo) => codigo === item);
+        if (!status) throw new ContratoDadosError('diagnostico.statusResgateObservados contém status inválido');
+        return status;
+      }),
+    }),
   };
 }
