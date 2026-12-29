@@ -39,28 +39,28 @@ export function AccessibleChartWrapper<T>({
   const [modoVisualizacao, setModoVisualizacao] = useState<'grafico' | 'tabela'>('grafico');
 
   return (
-    <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl min-w-0 p-5 shadow-sm transition-colors">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100 dark:border-slate-800">
+    <div className="panel min-w-0 p-4 sm:p-5">
+      <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-line">
         <div>
-          <h3 className="text-base font-semibold text-slate-900 dark:text-slate-100 tracking-tight">
+          <h2 className="text-lg font-semibold text-ink tracking-tight">
             {titulo}
-          </h3>
+          </h2>
           {subtitulo && (
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <p className="text-xs text-muted mt-0.5">
               {subtitulo}
             </p>
           )}
         </div>
 
         {/* Alternador acessível de visualização */}
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg self-start sm:self-auto">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-subtle rounded-lg">
           <button
             type="button"
             onClick={() => setModoVisualizacao('grafico')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors ${
               modoVisualizacao === 'grafico'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-brand text-on-brand'
+                : 'text-muted hover:bg-hover hover:text-ink'
             }`}
             aria-pressed={modoVisualizacao === 'grafico'}
             aria-label={`Visualizar ${titulo} como gráfico interativo`}
@@ -72,10 +72,10 @@ export function AccessibleChartWrapper<T>({
           <button
             type="button"
             onClick={() => setModoVisualizacao('tabela')}
-            className={`flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap focus-visible:ring-2 focus-visible:ring-blue-600 ${
+            className={`flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors ${
               modoVisualizacao === 'tabela'
-                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                ? 'bg-brand text-on-brand'
+                : 'text-muted hover:bg-hover hover:text-ink'
             }`}
             aria-pressed={modoVisualizacao === 'tabela'}
             aria-label={`Visualizar ${titulo} como tabela de dados acessível`}
@@ -101,16 +101,16 @@ export function AccessibleChartWrapper<T>({
             <p className="sr-only">{descricaoAcessivel}. Utilize o botão Tabela Acessível para navegar pelos dados linha a linha.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`Dados de ${titulo}`}>
             <table className="w-full text-left text-sm border-collapse" aria-label={titulo}>
               <caption className="sr-only">{descricaoAcessivel}</caption>
               <thead>
-                <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40">
+                <tr className="border-b border-line bg-table-heading">
                   {colunas.map((col, idx) => (
                     <th
                       key={idx}
                       scope="col"
-                      className={`px-3 py-2.5 text-xs font-semibold text-slate-700 dark:text-slate-300 ${
+                      className={`px-3 py-2.5 text-xs font-semibold text-ink ${
                         col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                       }`}
                     >
@@ -119,12 +119,12 @@ export function AccessibleChartWrapper<T>({
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              <tbody className="divide-y divide-line">
                 {dadosTabela.length === 0 ? (
                   <tr>
                     <td
                       colSpan={colunas.length}
-                      className="px-3 py-6 text-center text-xs text-slate-500 dark:text-slate-400"
+                      className="px-3 py-6 text-center text-xs text-muted"
                     >
                       Nenhum dado disponível no período selecionado.
                     </td>
@@ -133,7 +133,7 @@ export function AccessibleChartWrapper<T>({
                   dadosTabela.map((item, rowIdx) => (
                     <tr
                       key={rowIdx}
-                      className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
+                      className="hover:bg-hover transition-colors"
                     >
                       {colunas.map((col, colIdx) => {
                         const Celula = colIdx === 0 ? 'th' : 'td';
@@ -141,7 +141,7 @@ export function AccessibleChartWrapper<T>({
                           <Celula
                             scope={colIdx === 0 ? 'row' : undefined}
                             key={colIdx}
-                            className={`px-3 py-2.5 text-xs text-slate-800 dark:text-slate-200 tabular-nums font-normal ${
+                            className={`px-3 py-2.5 text-xs text-ink tabular-nums font-normal ${
                               col.align === 'right' ? 'text-right' : col.align === 'center' ? 'text-center' : 'text-left'
                             }`}
                           >

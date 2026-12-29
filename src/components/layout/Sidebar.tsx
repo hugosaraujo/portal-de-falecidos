@@ -46,7 +46,7 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
   return (
     <>
       <div
-        className={`fixed inset-x-0 top-16 bottom-0 z-30 bg-slate-900/50 backdrop-blur-xs md:hidden motion-safe:transition-opacity motion-safe:duration-300 ${
+        className={`fixed inset-x-0 top-(--header-height) bottom-0 z-30 bg-on-brand/50 md:hidden motion-safe:transition-opacity motion-safe:duration-300 ${
           isMobileDrawerOpen ? 'opacity-100' : 'opacity-0 pointer-events-none'
         }`}
         onClick={onClose}
@@ -54,8 +54,8 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
       />
 
       <div
-        className={`fixed top-16 left-0 z-40 overflow-hidden w-64 md:sticky md:top-0 md:h-dvh md:shrink-0 motion-safe:transition-[width] motion-safe:duration-300 ${
-          isOpen ? 'md:w-64' : 'pointer-events-none md:w-0'
+        className={`fixed top-(--header-height) left-0 z-40 w-(--sidebar-width) overflow-hidden md:sticky md:h-[calc(100dvh-var(--header-height))] md:shrink-0 motion-safe:transition-[width] motion-safe:duration-300 ${
+          isOpen ? 'md:w-(--sidebar-width)' : 'pointer-events-none md:w-0'
         }`}
       >
         <aside
@@ -64,28 +64,22 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
           tabIndex={-1}
           inert={!isOpen}
           aria-label="Navegação Principal do Portal"
-          className={`h-[calc(100dvh-4rem)] md:h-dvh w-64 bg-slate-900 text-slate-100 flex flex-col border-r border-slate-800 motion-safe:transition-transform motion-safe:duration-300 ${
+          className={`h-[calc(100dvh-var(--header-height))] w-(--sidebar-width) bg-sidebar text-ink flex flex-col border-r border-line motion-safe:transition-transform motion-safe:duration-300 ${
             isOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
           {/* Topo institucional */}
-          <div className="h-16 shrink-0 flex flex-col justify-center px-5 border-b border-slate-800/80">
-            <div className="text-xs font-semibold tracking-wider text-blue-400 uppercase">
-              COOPERFORTE
-            </div>
-            <div className="text-sm font-bold text-white tracking-tight">
-              GECOR / COADM
+          <div className="shrink-0 px-5 pt-5 pb-1">
+            <div className="text-xs font-bold tracking-wide uppercase">
+              Portal de Falecidos
             </div>
           </div>
 
           {/* Links de navegação */}
-          <div className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          <div className="flex-1 overflow-y-auto px-3 py-3 space-y-5">
             {/* Seção 1: Painéis Analíticos da Fase 1 */}
             <div>
-              <div className="px-3 pb-2 text-[10px] font-semibold text-slate-400 uppercase tracking-wider">
-                Painéis Analíticos
-              </div>
-              <nav className="space-y-1">
+              <nav aria-label="Painéis analíticos" className="space-y-1">
                 {paineisAtivos.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -95,11 +89,11 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
                       end={item.to === '/'}
                       onClick={isMobileDrawerOpen ? onClose : undefined}
                       className={({ isActive }) =>
-                        `flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-lg transition-colors whitespace-nowrap ${
+                        `flex items-center gap-3 px-3 py-2.5 text-sm font-medium rounded-lg transition-colors ${
                           isActive
-                            ? 'bg-blue-600 text-white shadow-xs'
-                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                        } focus-visible:ring-2 focus-visible:ring-blue-400`
+                            ? 'bg-brand text-on-brand font-semibold'
+                            : 'text-ink hover:bg-hover'
+                        }`
                       }
                     >
                       <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -111,10 +105,10 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
             </div>
 
             {/* Seção 2: Módulos Operacionais Futuros */}
-            <div className="pt-2 border-t border-slate-800/60">
-              <div className="px-3 pb-2 text-[10px] font-semibold text-slate-500 uppercase tracking-wider flex items-center justify-between">
+            <div className="pt-4 border-t border-line">
+              <div className="px-3 pb-2 text-[10px] font-semibold text-muted uppercase tracking-wider flex items-center justify-between">
                 <span>Módulos Operacionais</span>
-                <span className="text-[9px] px-1.5 py-0.2 rounded bg-slate-800 text-slate-400">
+                <span className="text-[9px] px-1.5 py-0.2 rounded bg-subtle text-muted">
                   Fase 2
                 </span>
               </div>
@@ -124,14 +118,14 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
                   return (
                     <li key={idx}>
                       <div
-                        className="flex items-center justify-between px-3 py-1.5 text-xs font-normal text-slate-500 rounded-lg cursor-not-allowed select-none"
+                        className="flex items-center justify-between px-3 py-1.5 text-xs font-normal text-muted rounded-lg cursor-not-allowed select-none"
                         title="Disponível na próxima fase do projeto"
                       >
                         <div className="flex items-center gap-2.5">
-                          <Icon className="w-4 h-4 text-slate-600 shrink-0" aria-hidden="true" />
+                          <Icon className="w-4 h-4 text-muted shrink-0" aria-hidden="true" />
                           <span>{item.label}</span>
                         </div>
-                        <span className="text-[10px] text-slate-600">(Em breve)</span>
+                        <span className="text-[10px] text-muted">(Em breve)</span>
                       </div>
                     </li>
                   );
@@ -141,9 +135,9 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
           </div>
 
           {/* Rodapé da sidebar */}
-          <div className="p-3 border-t border-slate-800 bg-slate-950/40 text-[11px] text-slate-400">
-            <div className="font-medium text-slate-300">Gestão de Falecidos</div>
-            <div className="text-[10px] text-slate-500 mt-0.5">Rede Interna · Cooperforte</div>
+          <div className="px-5 py-3 border-t border-line text-xs text-muted">
+            <div className="font-medium text-ink">GECOR/COADM</div>
+            <div className="text-[10px] text-muted mt-0.5">Rede Interna · Cooperforte</div>
           </div>
         </aside>
       </div>

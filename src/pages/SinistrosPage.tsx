@@ -4,6 +4,7 @@ import { getSinistros } from '../services/dataService';
 import { SinistrosDados, SinistroMensal, SinistroDistribuicao } from '../types/domain';
 import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../utils/formatters';
 import { FilterBar } from '../components/common/FilterBar';
+import { chartTooltip, SeriesLegend } from '../components/common/chartTheme';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { KpiCard } from '../components/common/KpiCard';
 import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
@@ -23,9 +24,9 @@ import {
 } from 'recharts';
 
 const CORES_POR_TIPO: Record<string, string> = {
-  Prestamista: '#0f3d64',
-  FQM: '#0284c7',
-  'Sem cobertura': '#94a3b8',
+  Prestamista: 'var(--chart-paid)',
+  FQM: 'var(--brand)',
+  'Sem cobertura': 'var(--chart-neutral)',
 };
 
 export function SinistrosPage() {
@@ -67,14 +68,8 @@ export function SinistrosPage() {
   }, [filtros.competencia, filtros.tipo]);
 
   // Alternador da legenda de barras
-  const alternarSerieBar = (entry: any) => {
-    const chave = entry?.dataKey;
-    if (chave) {
-      setSeriesOcultasBar((prev) => ({
-        ...prev,
-        [chave]: !prev[chave],
-      }));
-    }
+  const alternarSerieBar = (key: string) => {
+    setSeriesOcultasBar((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   // Alternador da legenda de pizza (Prestamista, FQM, Sem cobertura)
@@ -116,34 +111,34 @@ export function SinistrosPage() {
   }, [dados]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Filtros Contextuais: Na tela de Sinistros, Período e Cobertura são exibidos */}
       <FilterBar showCompetencia showTipo competencias={dados?.competencias} />
       <AvisoErro mensagem={erro} />
       <AvisoLimitacoes modulo="sinistros" />
 
       {/* Cards de Indicadores de Sinistros */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
           titulo="Sinistros Avisados"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.avisadosQtd)}
           subtitulo="Valor avisado pendente de validação"
-          icone={<AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
+          icone={<AlertCircle className="w-5 h-5" />}
         />
 
         <KpiCard
           titulo="Sinistros Pagos (Liquidados)"
           valor={isLoading ? '...' : formatarNumeroInteiro(totais.pagosQtd)}
-          subtitulo={`Valor pago: ${formatarMoeda(totais.pagosValor)}${totais.pagosSemValor > 0 ? ` (parcial: ${formatarNumeroInteiro(totais.pagosSemValor)} sem valor)` : ''}`}
+          subtitulo={`Valor pago: ${formatarMoeda(totais.pagosValor)}${totais.pagosSemValor > 0 ?` (parcial: ${formatarNumeroInteiro(totais.pagosSemValor)} sem valor)` : ''}`}
           destaque="positivo"
-          icone={<CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
+          icone={<CheckCircle2 className="w-5 h-5" />}
         />
 
         <KpiCard
           titulo="Taxa de Liquidação (Quantidade)"
           valor={isLoading ? '...' : formatarPercentual(totais.taxaQtd)}
           subtitulo={totais.taxaQtd === null ? 'Indisponível sem avisos no período' : 'Pagos sobre avisados no período'}
-          icone={<Percent className="w-5 h-5 text-blue-600 dark:text-blue-400" />}
+          icone={<Percent className="w-5 h-5" />}
         />
 
         <KpiCard
@@ -151,7 +146,7 @@ export function SinistrosPage() {
           valor={isLoading ? '...' : formatarPercentual(totais.taxaValor)}
           subtitulo={totais.taxaValor === null ? 'Valor avisado pendente de validação' : 'Montante pago sobre avisado'}
           destaque="positivo"
-          icone={<ShieldAlert className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />}
+          icone={<ShieldAlert className="w-5 h-5" />}
         />
       </div>
 
@@ -177,40 +172,24 @@ export function SinistrosPage() {
           chartNode={
             <ResponsiveContainer width="100%" height={320}>
               <BarChart data={dados?.mensal ?? []} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                <XAxis dataKey="mesRotulo" stroke="#64748b" fontSize={11} />
+                <CartesianGrid stroke="var(--control-line)" opacity={0.35} vertical={false} />
+                <XAxis dataKey="mesRotulo" stroke="var(--muted)" fontSize={11} />
                 <YAxis
-                  stroke="#64748b"
+                  stroke="var(--muted)"
                   fontSize={11}
                   tickFormatter={formatarMoeda}
                 />
-                <Tooltip formatter={(valor, nome, item) => [
+                <Tooltip {...chartTooltip} formatter={(valor, nome, item) => [
                   item.dataKey === 'avisadosQtd' ? formatarNumeroInteiro(Number(valor)) : formatarMoeda(Number(valor)),
                   nome,
                 ]} />
-                <Legend
-                  onClick={alternarSerieBar}
-                  wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
-                  formatter={(value, entry: any) => {
-                    const isHidden = seriesOcultasBar[entry.dataKey];
-                    return (
-                      <span
-                        style={{
-                          color: isHidden ? '#94a3b8' : undefined,
-                          textDecoration: isHidden ? 'line-through' : 'none',
-                          cursor: 'pointer',
-                        }}
-                        title="Clique para alternar visibilidade"
-                      >
-                        {value}
-                      </span>
-                    );
-                  }}
-                />
+                <Legend content={({ payload }) => (
+                  <SeriesLegend payload={payload} hidden={seriesOcultasBar} onToggle={alternarSerieBar} />
+                )} />
                 <Bar
                   dataKey="avisadosValor"
                   name="Avisados (R$)"
-                  fill="#94a3b8"
+                  fill="var(--chart-neutral)"
                   radius={[3, 3, 0, 0]}
                   hide={!!seriesOcultasBar['avisadosQtd']}
                 />
@@ -218,7 +197,7 @@ export function SinistrosPage() {
                   yAxisId="valor"
                   dataKey="pagosValor"
                   name="Pagos (R$)"
-                  fill="#0f3d64"
+                  fill="var(--chart-paid)"
                   radius={[3, 3, 0, 0]}
                   hide={!!seriesOcultasBar['pagosValor']}
                 />
@@ -226,7 +205,7 @@ export function SinistrosPage() {
                   yAxisId="valor"
                   dataKey="ressarcidosValor"
                   name="Ressarcidos (R$)"
-                  fill="#047857"
+                  fill="var(--chart-history)"
                   radius={[3, 3, 0, 0]}
                   hide={!!seriesOcultasBar['ressarcidosValor']}
                 />
@@ -240,7 +219,7 @@ export function SinistrosPage() {
           titulo="Distribuição por Modalidade de Cobertura"
           subtitulo={`Sinistros pagos por modalidade (clique na legenda para alternar fatias)${
             totais.semCoberturaQtd !== null
-              ? `. Sem cobertura ${formatarNumeroInteiro(totais.semCoberturaQtd)} · Ressarcidos à cooperativa ${formatarNumeroInteiro(totais.ressarcidosQtd)} (${formatarMoeda(totais.ressarcidosValor)})`
+              ?`. Sem cobertura ${formatarNumeroInteiro(totais.semCoberturaQtd)} · Ressarcidos à cooperativa ${formatarNumeroInteiro(totais.ressarcidosQtd)} (${formatarMoeda(totais.ressarcidosValor)})`
               : ''
           }`}
           descricaoAcessivel="Gráfico demonstrando a distribuição dos sinistros pagos por modalidade: Prestamista e FQM."
@@ -254,7 +233,7 @@ export function SinistrosPage() {
           chartNode={
             <ResponsiveContainer width="100%" height={320}>
               <PieChart>
-                <Tooltip
+                <Tooltip {...chartTooltip}
                   formatter={(val: any, name: any) => [
                     name === 'Participação (%)' ? formatarPercentual(Number(val)) : formatarMoeda(Number(val)),
                     name,
@@ -262,31 +241,24 @@ export function SinistrosPage() {
                 />
                 <Legend
                   content={() => (
-                    <div className="flex flex-wrap items-center justify-center gap-4 pt-3 text-xs" style={{ userSelect: 'none' }}>
+                    <div className="chart-legend">
                       {distribuicaoOriginal.map((item) => {
                         const isHidden = !!tiposOcultosPie[item.tipo];
-                        const cor = isHidden ? '#cbd5e1' : (CORES_POR_TIPO[item.tipo] || '#0f3d64');
+                        const cor = isHidden ? 'var(--line)' : (CORES_POR_TIPO[item.tipo] || 'var(--chart-paid)');
                         return (
                           <button
                             key={item.tipo}
                             type="button"
                             onClick={() => alternarTipoPie(item.tipo)}
-                            className="flex items-center gap-1.5 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-600 rounded px-1 py-0.5"
-                            style={{ cursor: 'pointer' }}
+                            aria-pressed={!isHidden}
                             title="Clique para alternar exibição da fatia"
                           >
                             <span
-                              className="w-3 h-3 rounded-full shrink-0"
+                              className="size-2.5 shrink-0 rounded-xs border border-current"
                               style={{ backgroundColor: cor }}
                               aria-hidden="true"
                             />
-                            <span
-                              className={`text-xs ${
-                                isHidden ? 'line-through text-slate-400 dark:text-slate-500' : 'text-slate-700 dark:text-slate-300'
-                              }`}
-                            >
-                              {item.tipo}
-                            </span>
+                            <span>{item.tipo} · {formatarPercentual(item.percentual)}</span>
                           </button>
                         );
                       })}
@@ -302,11 +274,12 @@ export function SinistrosPage() {
                   innerRadius={50}
                   outerRadius={95}
                   paddingAngle={3}
+                  stroke="var(--surface)"
                 >
                   {dadosPieFiltrados.map((item) => (
                     <Cell
                       key={item.tipo}
-                      fill={CORES_POR_TIPO[item.tipo] || '#0f3d64'}
+                      fill={CORES_POR_TIPO[item.tipo] || 'var(--chart-paid)'}
                     />
                   ))}
                 </Pie>
@@ -317,18 +290,18 @@ export function SinistrosPage() {
       </div>
 
       {/* Tabela de Acompanhamento Mensal Detalhado */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xs overflow-hidden">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-850/50">
-          <h2 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+      <div className="panel overflow-hidden">
+        <div className="p-4 border-b border-line bg-subtle">
+          <h2 className="text-base font-semibold text-ink">
             Demonstrativo Mensal de Sinistros
           </h2>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Avisos, pagamentos e ressarcimentos de sinistros">
           <table className="w-full text-left text-sm border-collapse" aria-label="Avisos, pagamentos e ressarcimentos de sinistros">
             <caption className="sr-only">Demonstrativo mensal de avisos, pagamentos e ressarcimentos</caption>
             <thead>
-              <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40 text-xs font-semibold text-slate-600 dark:text-slate-400">
+              <tr className="border-b border-line bg-table-heading text-xs font-semibold text-muted">
                 <th scope="col" className="px-4 py-3">Competência</th>
                 <th scope="col" className="px-4 py-3 text-right">Avisos (Qtd)</th>
                 <th scope="col" className="px-4 py-3 text-right">Avisos (Valor R$)</th>
@@ -340,51 +313,51 @@ export function SinistrosPage() {
                 <th scope="col" className="px-4 py-3 text-right font-bold">Taxa Liquidação (R$)</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+            <tbody className="divide-y divide-line">
               {(dados?.mensal ?? []).length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-slate-500 dark:text-slate-400">
+                  <td colSpan={9} className="px-4 py-8 text-center text-xs text-muted">
                     {isLoading ? 'Carregando sinistros…' : 'Nenhum registro mensal para os filtros selecionados.'}
                   </td>
                 </tr>
               )}
               {(dados?.mensal ?? []).map((m) => (
-                <tr key={m.competencia} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30 transition-colors">
-                  <td className="px-4 py-3 text-xs font-semibold text-slate-900 dark:text-slate-100">
+                <tr key={m.competencia} className="hover:bg-hover transition-colors">
+                  <td className="px-4 py-3 text-xs font-semibold text-ink">
                     {m.mesRotulo}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-ink text-right tabular-nums">
                     {formatarNumeroInteiro(m.avisadosQtd)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-ink text-right tabular-nums">
                     {formatarMoeda(m.avisadosValor)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-emerald-700 dark:text-emerald-400 font-medium text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-success font-medium text-right tabular-nums">
                     {formatarNumeroInteiro(m.pagosQtd)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-emerald-700 dark:text-emerald-400 font-semibold text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-success font-semibold text-right tabular-nums">
                     {formatarMoeda(m.pagosValor)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-slate-700 dark:text-slate-300 text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-ink text-right tabular-nums">
                     {formatarPercentual(m.taxaLiquidacaoQtd)}
                   </td>
-                  <td className="px-4 py-3 text-xs text-blue-700 dark:text-blue-400 font-bold text-right tabular-nums">
+                  <td className="px-4 py-3 text-xs text-ink font-bold text-right tabular-nums">
                     {formatarPercentual(m.taxaLiquidacaoValor)}
                   </td>
                 </tr>
               ))}
             </tbody>
-            <tfoot className="border-t-2 border-slate-300 dark:border-slate-700 bg-slate-100/70 dark:bg-slate-800/60 font-semibold text-xs text-slate-900 dark:text-slate-100">
+            <tfoot className="border-t-2 border-line bg-subtle font-semibold text-xs text-ink">
               <tr>
                 <th scope="row" className="px-4 py-3">Total Consolidado</th>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarNumeroInteiro(totais.avisadosQtd)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarMoeda(totais.avisadosValor)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">{formatarNumeroInteiro(totais.pagosQtd)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-emerald-700 dark:text-emerald-400">{formatarMoeda(totais.pagosValor)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-success">{formatarNumeroInteiro(totais.pagosQtd)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-success">{formatarMoeda(totais.pagosValor)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarNumeroInteiro(totais.ressarcidosQtd)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarMoeda(totais.ressarcidosValor)}</td>
                 <td className="px-4 py-3 text-right tabular-nums">{formatarPercentual(totais.taxaQtd)}</td>
-                <td className="px-4 py-3 text-right tabular-nums text-blue-700 dark:text-blue-400 font-bold">{formatarPercentual(totais.taxaValor)}</td>
+                <td className="px-4 py-3 text-right tabular-nums text-ink font-bold">{formatarPercentual(totais.taxaValor)}</td>
               </tr>
             </tfoot>
           </table>

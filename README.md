@@ -31,6 +31,8 @@ Seis painéis React (Visão Geral, Resgates, Consolidação, Auxílio Funeral, S
 
 Detalhes: [`docs/contrato-de-dados.md`](docs/contrato-de-dados.md) (API e campos), [`docs/pendencias.md`](docs/pendencias.md) (decisões e pendências) e [`docs/analise-planilha-fonte-de-dados.md`](docs/analise-planilha-fonte-de-dados.md) (análise da planilha).
 
+O [padrão visual do portal](docs/padrao-visual.md) reúne a paleta, as referências e os pontos de manutenção dos temas claro e escuro.
+
 ---
 
 ## 2. Configuração

@@ -6,6 +6,7 @@ import { formatarMoeda, formatarPercentual, formatarNumeroInteiro } from '../uti
 import { calcularPercentual } from '../utils/calculations';
 import { KpiCard } from '../components/common/KpiCard';
 import { FilterBar } from '../components/common/FilterBar';
+import { chartTooltip, SeriesLegend } from '../components/common/chartTheme';
 import { AccessibleChartWrapper } from '../components/common/AccessibleChartWrapper';
 import { AvisoErro, AvisoLimitacoes } from '../components/common/EstadoDados';
 import { Users, DollarSign, HeartHandshake, ShieldAlert } from 'lucide-react';
@@ -25,8 +26,8 @@ import {
 type CampoAgregado = 'valorTotal' | 'valorApropriado' | 'quantidadeHerdeiros';
 
 const seriesValores = [
-  { chave: 'valorTotal', nome: 'Valor Total', cor: '#0284c7' },
-  { chave: 'valorApropriado', nome: 'Valor Apropriado', cor: '#16a34a' },
+  { chave: 'valorTotal', nome: 'Valor Total', cor: 'var(--chart-paid)' },
+  { chave: 'valorApropriado', nome: 'Valor Apropriado', cor: 'var(--chart-alt)' },
 ] as const;
 
 function indiceMes(competencia: string) {
@@ -59,7 +60,7 @@ function valorDisponivel(item: ConsolidacaoMensal, campo: CampoAgregado) {
 function formatarAgregado(item: ConsolidacaoMensal, campo: CampoAgregado, formatar: (valor: number | null) => string) {
   const valor = valorDisponivel(item, campo);
   const parcial = valor !== null && item.registrosIncompletos[campo] > 0;
-  return `${formatar(valor)}${parcial ? ' (soma parcial)' : ''}`;
+  return`${formatar(valor)}${parcial ? ' (soma parcial)' : ''}`;
 }
 
 export function VisaoGeralPage() {
@@ -104,14 +105,8 @@ export function VisaoGeralPage() {
     };
   }, [filtros.competencia]);
 
-  const alternarSerie = (entry: any) => {
-    const chave = entry?.dataKey;
-    if (chave) {
-      setSeriesOcultas((prev) => ({
-        ...prev,
-        [chave]: !prev[chave],
-      }));
-    }
+  const alternarSerie = (key: string) => {
+    setSeriesOcultas((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
   const disponivel = !isLoading && erro === null;
@@ -128,10 +123,10 @@ export function VisaoGeralPage() {
   }));
 
   const contagemStatus = [
-    { chave: 'em_analise', rotulo: 'Em análise', classeCor: 'bg-amber-700 dark:bg-amber-400', constaNaFonte: false },
-    { chave: 'a_pagar', rotulo: 'A pagar', classeCor: 'bg-sky-700 dark:bg-sky-400', constaNaFonte: false },
-    { chave: 'pago', rotulo: 'Pago', classeCor: 'bg-blue-900 dark:bg-blue-300', constaNaFonte: true },
-    { chave: 'indeferido', rotulo: 'Indeferido', classeCor: 'bg-rose-700 dark:bg-rose-400', constaNaFonte: true },
+    { chave: 'em_analise', rotulo: 'Em análise', classeCor: 'bg-warning', constaNaFonte: false },
+    { chave: 'a_pagar', rotulo: 'A pagar', classeCor: 'bg-chart-neutral', constaNaFonte: false },
+    { chave: 'pago', rotulo: 'Pago', classeCor: 'bg-chart-paid', constaNaFonte: true },
+    { chave: 'indeferido', rotulo: 'Indeferido', classeCor: 'bg-brand', constaNaFonte: true },
   ].map(({ chave, rotulo, classeCor, constaNaFonte }) => {
     const contagem = resgates.filter((resgate) => resgate.status === chave).length;
     const quantidade = disponivel && (constaNaFonte || contagem > 0) ? contagem : null;
@@ -144,14 +139,14 @@ export function VisaoGeralPage() {
   const GraficoValores = anual ? BarChart : LineChart;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Barra de Filtros Contextuais: Na Visão Geral, somente Período */}
       <FilterBar showCompetencia={true} showStatus={false} showTipo={false} />
       <AvisoErro mensagem={erro} />
       <AvisoLimitacoes modulo="visao-geral" />
 
       {/* Faixa de Indicadores de Topo (KPIs) */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiCard
           titulo="Resgates no Período"
           valor={isLoading ? '...' : formatarNumeroInteiro(indicadores?.totalResgatesPeriodo)}
@@ -164,11 +159,11 @@ export function VisaoGeralPage() {
           valor={isLoading ? '...' : formatarMoeda(indicadores?.valorTotalResgatado)}
           subtitulo={
             indicadores && indicadores.resgatesPagosSemValor > 0
-              ? `Soma parcial: ${formatarNumeroInteiro(indicadores.resgatesPagosSemValor)} pago(s) sem valor informado`
+              ?`Soma parcial: ${formatarNumeroInteiro(indicadores.resgatesPagosSemValor)} pago(s) sem valor informado`
               : 'Montante liquidado aos herdeiros'
           }
           destaque="positivo"
-          icone={<DollarSign className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />}
+          icone={<DollarSign className="w-5 h-5" />}
         />
 
         <KpiCard
@@ -177,7 +172,7 @@ export function VisaoGeralPage() {
           subtitulo={
             indicadores?.orcamentoAuxilioTotal == null
               ? 'Não disponível: orçamento ausente na fonte'
-              : `${formatarMoeda(indicadores.realizadoAuxilioTotal)} de ${formatarMoeda(indicadores.orcamentoAuxilioTotal)}`
+              :`${formatarMoeda(indicadores.realizadoAuxilioTotal)} de ${formatarMoeda(indicadores.orcamentoAuxilioTotal)}`
           }
           destaque={
             (indicadores?.percentualAuxilioFuneralUsado ?? 0) > 90
@@ -195,14 +190,14 @@ export function VisaoGeralPage() {
               : formatarPercentual(indicadores?.sinistrosPagosSobreAvisadosPercentual)
           }
           subtitulo={`${formatarNumeroInteiro(indicadores?.sinistrosPagosQtd)} pagos / ${
-            indicadores?.sinistrosAvisadosQtd == null ? 'avisados não disponíveis' : `${formatarNumeroInteiro(indicadores.sinistrosAvisadosQtd)} avisados`
+            indicadores?.sinistrosAvisadosQtd == null ? 'avisados não disponíveis' :`${formatarNumeroInteiro(indicadores.sinistrosAvisadosQtd)} avisados`
           }`}
           icone={<ShieldAlert className="w-5 h-5" />}
         />
       </div>
 
       {/* Gráficos com Alternância Acessível para Tabela Semântica */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
         {/* Gráfico 1: Evolução de Valores Consolidados */}
         <AccessibleChartWrapper
           titulo={anual ? 'Evolução Anual de Valores' : 'Evolução Mensal de Valores'}
@@ -211,12 +206,12 @@ export function VisaoGeralPage() {
             ? 'Gráfico de colunas com valores consolidados por ano de competência.'
             : 'Gráfico de linhas com valores consolidados por mês de competência.'}
           controles={
-            <label className="inline-flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+            <label className="inline-flex flex-wrap items-center gap-2 text-xs text-muted">
               Período da evolução
               <select
                 value={periodo}
                 onChange={(event) => setPeriodo(event.target.value)}
-                className="text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1.5 focus-visible:ring-2 focus-visible:ring-blue-600"
+                className="form-control px-2.5 py-1.5 text-sm"
               >
                 <option value="6">Últimos 6 meses</option>
                 <option value="12">Últimos 12 meses</option>
@@ -233,47 +228,31 @@ export function VisaoGeralPage() {
             { header: 'Valor Total', accessor: (item) => formatarAgregado(item, 'valorTotal', formatarMoeda), align: 'right' },
           ]}
           chartNode={dadosGrafico.length === 0 ? (
-            <p className="text-sm text-slate-500 dark:text-slate-400">
+            <p className="text-sm text-muted">
               {isLoading ? 'Carregando dados…' : 'Nenhum dado disponível no período selecionado.'}
             </p>
           ) : (
             <>
               <ResponsiveContainer width="100%" height={320}>
                 <GraficoValores data={dadosGrafico} margin={{ top: 10, right: 10, left: 10, bottom: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                    <XAxis dataKey="mesRotulo" stroke="#64748b" fontSize={11} />
-                    <YAxis
-                      stroke="#64748b"
-                      fontSize={11}
-                      tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
-                    />
-                    <Tooltip
-                      formatter={(_valor, nome, entrada) => {
-                        const campo = entrada.dataKey as CampoAgregado;
-                        const item = entrada.payload as ConsolidacaoMensal;
-                        return [formatarAgregado(item, campo, formatarMoeda), nome];
-                      }}
-                      labelStyle={{ color: '#0f172a' }}
-                    />
-                    <Legend
-                      onClick={alternarSerie}
-                      wrapperStyle={{ cursor: 'pointer', fontSize: '12px', paddingTop: '10px', userSelect: 'none' }}
-                      formatter={(value, entry: any) => {
-                        const isHidden = seriesOcultas[entry.dataKey];
-                        return (
-                          <span
-                            style={{
-                              color: isHidden ? '#94a3b8' : undefined,
-                              textDecoration: isHidden ? 'line-through' : 'none',
-                              cursor: 'pointer',
-                            }}
-                            title="Clique para alternar visibilidade"
-                          >
-                            {value}
-                          </span>
-                        );
-                      }}
-                    />
+                  <CartesianGrid stroke="var(--control-line)" opacity={0.35} vertical={false} />
+                  <XAxis dataKey="mesRotulo" stroke="var(--muted)" fontSize={11} />
+                  <YAxis
+                    stroke="var(--muted)"
+                    fontSize={11}
+                    tickFormatter={(val) => `R$ ${(val / 1000000).toFixed(1)}M`}
+                  />
+                  <Tooltip
+                    {...chartTooltip}
+                    formatter={(_valor, nome, entrada) => {
+                      const campo = entrada.dataKey as CampoAgregado;
+                      const item = entrada.payload as ConsolidacaoMensal;
+                      return [formatarAgregado(item, campo, formatarMoeda), nome];
+                    }}
+                  />
+                  <Legend content={({ payload }) => (
+                    <SeriesLegend payload={payload} hidden={seriesOcultas} onToggle={alternarSerie} />
+                  )} />
                   {seriesValores.map(({ chave, nome, cor }) => anual ? (
                     <Bar key={chave} dataKey={chave} name={nome} fill={cor}
                       radius={[4, 4, 0, 0]} hide={!!seriesOcultas[chave]} />
@@ -285,7 +264,7 @@ export function VisaoGeralPage() {
                 </GraficoValores>
               </ResponsiveContainer>
               {dadosEvolucao.some((item) => seriesValores.some(({ chave }) => item.registrosIncompletos[chave] > 0)) && (
-                <p className="text-xs text-slate-500 dark:text-slate-400">
+                <p className="text-xs text-muted">
                   Há registros sem valor informado. Consulte a tabela para identificar somas parciais e valores indisponíveis.
                 </p>
               )}
@@ -306,19 +285,19 @@ export function VisaoGeralPage() {
           ]}
           chartNode={
             <>
-              <div aria-hidden="true" className="flex h-5 overflow-hidden rounded-full bg-slate-200 dark:bg-slate-800 ring-1 ring-slate-500 dark:ring-slate-400">
+              <div aria-hidden="true" className="flex h-5 overflow-hidden rounded-full bg-subtle ring-1 ring-line">
                 {contagemStatus.map(({ rotulo, quantidade, classeCor }) => quantidade ? (
-                  <span key={rotulo} className={classeCor} style={{ width: `${quantidade / resgates.length * 100}%` }} />
+                  <span key={rotulo} className={classeCor} style={{ width:`${quantidade / resgates.length * 100}%` }} />
                 ) : null)}
               </div>
-              <ul className="mt-4 space-y-3 text-sm text-slate-700 dark:text-slate-300">
+              <ul className="mt-4 space-y-3 text-sm text-ink">
                 {contagemStatus.map(({ rotulo, quantidade, percentual, classeCor }) => (
                   <li key={rotulo} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="inline-flex items-center gap-2">
                       <span aria-hidden="true" className={`size-2.5 rounded-full ${classeCor}`} />
                       {rotulo}
                     </span>
-                    <span className="tabular-nums text-slate-900 dark:text-slate-100">
+                    <span className="tabular-nums text-ink">
                       {formatarNumeroInteiro(quantidade)} · {formatarPercentual(percentual)}
                     </span>
                   </li>

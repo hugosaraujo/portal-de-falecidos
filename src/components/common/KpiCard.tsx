@@ -9,45 +9,34 @@ interface KpiCardProps {
   destaque?: 'neutro' | 'positivo' | 'alerta' | 'critico';
 }
 
+const coresDestaque = {
+  neutro: 'text-ink',
+  positivo: 'text-success',
+  alerta: 'text-warning',
+  critico: 'text-danger',
+};
+
 export function KpiCard({ titulo, valor, subtitulo, icone, destaque = 'neutro' }: KpiCardProps) {
-  const coresDestaque = {
-    neutro: 'border-slate-200 dark:border-slate-800',
-    positivo: 'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/20 dark:bg-emerald-950/10',
-    alerta: 'border-amber-200 dark:border-amber-900/60 bg-amber-50/20 dark:bg-amber-950/10',
-    critico: 'border-red-200 dark:border-red-900/60 bg-red-50/20 dark:bg-red-950/10',
-  };
-
   return (
-    <div
-      className={`bg-white dark:bg-slate-900 border ${coresDestaque[destaque]} rounded-xl p-5 shadow-xs transition-colors flex flex-col justify-between`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 leading-tight">
-          {titulo}
-        </p>
-        {icone && (
-          <div className="text-slate-400 dark:text-slate-500 shrink-0" aria-hidden="true">
-            {icone}
-          </div>
-        )}
-      </div>
-
-      <div className="mt-3">
-        <div className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-50 tabular-nums">
+    <div className="panel flex min-w-0 items-start gap-3 border-s-4 border-s-brand px-3 py-4 sm:px-4">
+      {icone && (
+        <div className="grid size-9 shrink-0 place-items-center rounded-lg bg-brand-soft text-accent-ink" aria-hidden="true">
+          {icone}
+        </div>
+      )}
+      <div className="min-w-0">
+        <p className="text-sm leading-snug font-semibold text-ink">{titulo}</p>
+        <div className={`mt-1 text-xl font-bold tracking-tight wrap-anywhere xl:text-2xl ${coresDestaque[destaque]}`}>
           {valor === INDISPONIVEL ? (
             <>
-              <span aria-hidden="true" className="text-slate-400 dark:text-slate-500">{INDISPONIVEL}</span>
+              <span aria-hidden="true" className="text-muted">{INDISPONIVEL}</span>
               <span className="sr-only">Não disponível</span>
             </>
           ) : (
             valor
           )}
         </div>
-        {subtitulo && (
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-snug">
-            {subtitulo}
-          </p>
-        )}
+        {subtitulo && <p className="mt-1 text-xs leading-snug text-muted">{subtitulo}</p>}
       </div>
     </div>
   );

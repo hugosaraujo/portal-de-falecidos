@@ -1,5 +1,6 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
+import { LayoutDashboard } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 
@@ -27,7 +28,7 @@ export function AppLayout() {
   const titulosPorRota: Record<string, string> = {
     '/': 'Visão Geral',
     '/resgates': 'Resgates a Herdeiros',
-    '/consolidacao': 'Consolidação Resgate',
+    '/consolidacao': 'Consolidação Mensal',
     '/auxilio-funeral': 'Auxílio Funeral',
     '/sinistros': 'Sinistros',
     '/valores-apropriados': 'Valores Apropriados',
@@ -52,7 +53,7 @@ export function AppLayout() {
 
   return (
     <div
-      className="min-h-screen bg-slate-50 dark:bg-slate-950 flex transition-colors"
+      className="min-h-dvh bg-canvas text-ink"
       onKeyDown={(event) => {
         if (mobileDrawerOpen && event.key === 'Escape') {
           event.preventDefault();
@@ -60,26 +61,33 @@ export function AppLayout() {
         }
       }}
     >
-      {/* Menu Lateral Institucional */}
-      <Sidebar isOpen={sidebarOpen} isMobileDrawerOpen={mobileDrawerOpen} onClose={closeMobileSidebar} />
+      <Header
+        sidebarOpen={sidebarOpen}
+        toggleSidebarRef={toggleSidebarRef}
+        onToggleSidebar={toggleSidebar}
+      />
 
-      {/* Área Principal de Conteúdo */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <Header
-          tituloTela={tituloAtual}
-          sidebarOpen={sidebarOpen}
-          toggleSidebarRef={toggleSidebarRef}
-          onToggleSidebar={toggleSidebar}
-        />
-
+      <div className="flex">
+        <Sidebar isOpen={sidebarOpen} isMobileDrawerOpen={mobileDrawerOpen} onClose={closeMobileSidebar} />
         <main
-          className={`flex-1 p-4 sm:p-6 lg:p-8 w-full mx-auto motion-safe:transition-[max-width] motion-safe:duration-300 ${
-            isDesktop && !sidebarOpen ? 'max-w-full' : 'max-w-7xl'
-          }`}
+          className="min-w-0 flex-1 p-4 sm:p-6 xl:px-8"
           inert={mobileDrawerOpen}
           tabIndex={-1}
         >
-          <Outlet />
+          <div className="mx-auto max-w-[100rem]">
+            <div className="mb-5">
+              <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
+                {location.pathname === '/' && <LayoutDashboard className="size-6 shrink-0 text-accent-ink" aria-hidden="true" />}
+                {tituloAtual}
+              </h1>
+              {location.pathname === '/' && (
+                <p className="mt-1 text-sm text-muted">
+                  Acompanhamento consolidado dos processos de associados falecidos.
+                </p>
+              )}
+            </div>
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>
