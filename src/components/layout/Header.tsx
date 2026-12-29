@@ -18,7 +18,7 @@ export function Header({ sidebarOpen, toggleSidebarRef, onToggleSidebar }: Heade
   return (
     <header className="institutional-header sticky top-0 z-50">
       <div className="flex h-12 items-center justify-between gap-3 px-4 sm:px-6">
-        <span className="text-lg font-bold tracking-tight sm:text-xl">Cooperforte</span>
+        <span className="text-lg font-bold tracking-tight sm:text-xl">Cooperforte Teste</span>
 
         <div className="flex items-center gap-2 sm:gap-4">
           <div className="hidden items-center gap-1.5 text-xs font-semibold sm:flex">
