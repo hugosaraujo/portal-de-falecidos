@@ -1,5 +1,9 @@
 import React, { useEffect, useRef } from 'react';
 import { NavLink } from 'react-router-dom';
+import logoCooperforte from '../../assets/logos/Logo_COOPERFORTE.png';
+import logoCooperforteNegativo from '../../assets/logos/Logo_COOPERFORTE_negativo.png';
+import simboloCooperforte from '../../assets/logos/simbolo1000X1000 1.png';
+import { useTheme } from '../../contexts/ThemeContext';
 import {
   LayoutDashboard,
   Users,
@@ -21,6 +25,7 @@ interface SidebarProps {
 }
 
 export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
+  const { theme } = useTheme();
   const sidebarRef = useRef<HTMLElement>(null);
   useEffect(() => {
     if (isMobileDrawerOpen) sidebarRef.current?.focus({ preventScroll: true });
@@ -55,9 +60,14 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
 
       <div
         className={`fixed top-(--header-height) left-0 z-40 w-(--sidebar-width) overflow-hidden md:sticky md:h-[calc(100dvh-var(--header-height))] md:shrink-0 motion-safe:transition-[width] motion-safe:duration-300 ${
-          isOpen ? 'md:w-(--sidebar-width)' : 'pointer-events-none md:w-0'
+          isOpen ? 'md:w-(--sidebar-width)' : 'pointer-events-none md:w-14'
         }`}
       >
+        {!isOpen && (
+          <div className="absolute inset-y-0 left-0 hidden w-14 items-start justify-center border-r border-line bg-sidebar pt-5 md:flex" aria-hidden="true">
+            <img src={simboloCooperforte} alt="" width={1000} height={1000} className="size-7 object-contain" />
+          </div>
+        )}
         <aside
           ref={sidebarRef}
           id="sidebar-principal"
@@ -136,8 +146,15 @@ export function Sidebar({ isOpen, isMobileDrawerOpen, onClose }: SidebarProps) {
 
           {/* Rodapé da sidebar */}
           <div className="px-5 py-3 border-t border-line text-xs text-muted">
+            <img
+              src={theme === 'dark' ? logoCooperforteNegativo : logoCooperforte}
+              alt=""
+              width={7646}
+              height={1563}
+              className="mb-2 h-auto w-32"
+            />
             <div className="font-medium text-ink">GECOR/COADM</div>
-            <div className="text-[10px] text-muted mt-0.5">Rede Interna · Cooperforte</div>
+            <div className="text-[10px] text-muted mt-0.5">Rede Interna</div>
           </div>
         </aside>
       </div>

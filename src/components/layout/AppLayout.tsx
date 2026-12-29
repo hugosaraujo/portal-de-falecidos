@@ -1,6 +1,5 @@
 import React, { useRef, useState, useSyncExternalStore } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
-import { LayoutDashboard } from 'lucide-react';
 import { Sidebar } from './Sidebar';
 import { Header } from './Header';
 
@@ -76,8 +75,7 @@ export function AppLayout() {
         >
           <div className="mx-auto max-w-[100rem]">
             <div className="mb-5">
-              <h1 className="flex items-center gap-3 text-2xl font-bold tracking-tight sm:text-3xl">
-                {location.pathname === '/' && <LayoutDashboard className="size-6 shrink-0 text-accent-ink" aria-hidden="true" />}
+              <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
                 {tituloAtual}
               </h1>
               {location.pathname === '/' && (
